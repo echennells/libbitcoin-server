@@ -120,13 +120,15 @@ mining_channel::job::cptr mining_channel::current() const NOEXCEPT
     return jobs_.empty() ? job::cptr{} : jobs_.back().second;
 }
 
-bool mining_channel::accept(const hash_digest& hash) NOEXCEPT
+bool mining_channel::accept(const hash_digest& hash, bool share) NOEXCEPT
 {
     if (!hashes_.insert(hash).second)
         return false;
 
     ++accepted_;
-    ++shares_;
+    if (share)
+        ++shares_;
+
     return true;
 }
 

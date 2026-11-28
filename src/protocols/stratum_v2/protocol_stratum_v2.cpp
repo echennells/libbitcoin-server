@@ -388,7 +388,7 @@ void protocol_stratum_v2::submit_share(const share& share,
             const submit_shares_success success
             {
                 share.channel_id, share.sequence_number, 1,
-                to_shares_sum(job->difficulty)
+                to_shares_sum(credit(*job, header))
             };
 
             SEND(success, handle_send, _1);

@@ -1049,3 +1049,37 @@ BC_AUTO_TEST_CASE(stratum_v2__submit_shares_extended__prior_block_job__stale_sha
 }
 
 BC_AUTO_TEST_SUITE_END()
+
+BC_FIXTURE_TEST_SUITE(stratum_v2_regtest_difficult_tests, stratum_v2_regtest_difficult_setup_fixture)
+
+BC_AUTO_TEST_CASE(stratum_v2__submit_shares_extended__block_target_only__success_and_block_confirmed)
+{
+    const auto started = start_extended();
+    const auto mined = mine(started);
+    send_message(to_share(started, mined.first, 1));
+    const auto accepted = receive_message<submit_shares_success>();
+    const auto top = confirmed(1);
+    const auto hash = query_.get_top_confirmed_hash();
+    BC_REQUIRE(started.previous);
+    BC_REQUIRE(accepted);
+    BC_REQUIRE_EQUAL(accepted->new_shares_sum, 0u);
+    BC_REQUIRE(top);
+    BC_REQUIRE_EQUAL(hash, mined.second);
+}
+
+BC_AUTO_TEST_CASE(stratum_v2__submit_shares_standard__block_target_only__success_and_block_confirmed)
+{
+    const auto started = start_standard();
+    const auto mined = mine(started);
+    send_message(to_share(started, mined.first, 1));
+    const auto accepted = receive_message<submit_shares_success>();
+    const auto top = confirmed(1);
+    const auto hash = query_.get_top_confirmed_hash();
+    BC_REQUIRE(started.previous);
+    BC_REQUIRE(accepted);
+    BC_REQUIRE_EQUAL(accepted->new_shares_sum, 0u);
+    BC_REQUIRE(top);
+    BC_REQUIRE_EQUAL(hash, mined.second);
+}
+
+BC_AUTO_TEST_SUITE_END()

@@ -30,13 +30,13 @@ namespace server {
 /// Outcome of a submitted share.
 enum class share_outcome
 {
-    /// Valid work, at or below the share target.
+    /// Valid work, at or below the share or block target.
     accepted,
 
     /// Accepted before.
     duplicate,
 
-    /// Above the share target.
+    /// Above the share and block targets.
     low_difficulty,
 
     /// Not a valid header, by the code.
@@ -108,6 +108,11 @@ protected:
     void accept_share(mining_channel& channel, const job& job,
         const system::chain::header& header,
         const system::data_chunk& rolled) NOEXCEPT;
+
+    /// The difficulty credited to an accepted share of the job, of the block
+    /// if above the share target.
+    static double credit(const job& job,
+        const system::chain::header& header) NOEXCEPT;
 
     /// Set the difficulty of the channel, at or above its floor.
     void suggest(mining_channel& channel, double difficulty) NOEXCEPT;

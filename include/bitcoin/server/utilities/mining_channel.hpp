@@ -93,8 +93,9 @@ public:
     /// The most recently issued job, empty if none.
     job::cptr current() const NOEXCEPT;
 
-    /// Accept a share by its header hash, false if accepted before.
-    bool accept(const system::hash_digest& hash) NOEXCEPT;
+    /// Accept a share by its header hash, false if accepted before, within
+    /// the retarget window if it meets the share target.
+    bool accept(const system::hash_digest& hash, bool share) NOEXCEPT;
 
     /// Shares accepted by the channel.
     uint64_t accepted() const NOEXCEPT;

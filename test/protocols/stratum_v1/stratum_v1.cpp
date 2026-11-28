@@ -688,3 +688,19 @@ BC_AUTO_TEST_CASE(stratum_v1__mining_submit__block_target__block_confirmed_and_c
 }
 
 BC_AUTO_TEST_SUITE_END()
+
+BC_FIXTURE_TEST_SUITE(stratum_v1_regtest_difficult_tests, stratum_v1_regtest_difficult_setup_fixture)
+
+BC_AUTO_TEST_CASE(stratum_v1__mining_submit__block_target_only__success_and_block_confirmed)
+{
+    const auto job = start_job();
+    const auto found = mine(job, "00000001");
+    const auto response = submit(job, "00000001", found.nonce);
+    const auto top = confirmed(1);
+    const auto hash = query_.get_top_confirmed_hash();
+    BC_REQUIRE(response.at("result").as_bool());
+    BC_REQUIRE(top);
+    BC_REQUIRE_EQUAL(hash, found.hash);
+}
+
+BC_AUTO_TEST_SUITE_END()

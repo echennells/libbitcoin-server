@@ -94,19 +94,28 @@ BC_AUTO_TEST_CASE(mining_channel__issue__above_maximum__oldest_dropped)
 BC_AUTO_TEST_CASE(mining_channel__accept__distinct__counted)
 {
     server::mining_channel channel{ prefix, 1.0 };
-    const auto first = channel.accept(hash_of(1));
-    const auto second = channel.accept(hash_of(2));
+    const auto first = channel.accept(hash_of(1), true);
+    const auto second = channel.accept(hash_of(2), true);
     BC_REQUIRE(first);
     BC_REQUIRE(second);
     BC_REQUIRE_EQUAL(channel.accepted(), 2u);
     BC_REQUIRE_EQUAL(channel.shares(), 2u);
 }
 
+BC_AUTO_TEST_CASE(mining_channel__accept__block_only__accepted_not_in_window)
+{
+    server::mining_channel channel{ prefix, 1.0 };
+    const auto accepted = channel.accept(hash_of(1), false);
+    BC_REQUIRE(accepted);
+    BC_REQUIRE_EQUAL(channel.accepted(), 1u);
+    BC_REQUIRE_EQUAL(channel.shares(), 0u);
+}
+
 BC_AUTO_TEST_CASE(mining_channel__accept__repeated__false_not_counted)
 {
     server::mining_channel channel{ prefix, 1.0 };
-    const auto first = channel.accept(hash_of(1));
-    const auto second = channel.accept(hash_of(1));
+    const auto first = channel.accept(hash_of(1), true);
+    const auto second = channel.accept(hash_of(1), true);
     BC_REQUIRE(first);
     BC_REQUIRE(!second);
     BC_REQUIRE_EQUAL(channel.accepted(), 1u);
@@ -117,9 +126,9 @@ BC_AUTO_TEST_CASE(mining_channel__accept__repeated_across_reissue__false)
 {
     server::mining_channel channel{ prefix, 1.0 };
     channel.issue(make_job(10), false);
-    const auto first = channel.accept(hash_of(1));
+    const auto first = channel.accept(hash_of(1), true);
     channel.issue(make_job(10), false);
-    const auto second = channel.accept(hash_of(1));
+    const auto second = channel.accept(hash_of(1), true);
     BC_REQUIRE(first);
     BC_REQUIRE(!second);
 }
@@ -128,9 +137,9 @@ BC_AUTO_TEST_CASE(mining_channel__accept__repeated_after_clean__true)
 {
     server::mining_channel channel{ prefix, 1.0 };
     channel.issue(make_job(10), false);
-    const auto first = channel.accept(hash_of(1));
+    const auto first = channel.accept(hash_of(1), true);
     channel.issue(make_job(11), true);
-    const auto second = channel.accept(hash_of(1));
+    const auto second = channel.accept(hash_of(1), true);
     BC_REQUIRE(first);
     BC_REQUIRE(second);
     BC_REQUIRE_EQUAL(channel.accepted(), 2u);
@@ -139,7 +148,7 @@ BC_AUTO_TEST_CASE(mining_channel__accept__repeated_after_clean__true)
 BC_AUTO_TEST_CASE(mining_channel__reset_window__shares_cleared_accepted_retained)
 {
     server::mining_channel channel{ prefix, 1.0 };
-    const auto accepted = channel.accept(hash_of(1));
+    const auto accepted = channel.accept(hash_of(1), true);
     channel.reset_window();
     BC_REQUIRE(accepted);
     BC_REQUIRE_EQUAL(channel.shares(), 0u);

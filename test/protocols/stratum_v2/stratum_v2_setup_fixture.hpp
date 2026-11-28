@@ -341,4 +341,27 @@ struct stratum_v2_regtest_setup_fixture
     }
 };
 
+/// As regtest, with a minimum difficulty above that of the block.
+struct stratum_v2_regtest_difficult_setup_fixture
+  : stratum_v2_setup_fixture
+{
+    inline stratum_v2_regtest_difficult_setup_fixture()
+      : stratum_v2_setup_fixture([](test::query_t& query)
+        {
+            using namespace system::chain;
+            const system::settings regtest{ selection::regtest };
+            return query.initialize(regtest.genesis_block);
+        }, [](configuration& config)
+        {
+            using namespace system::chain;
+            config.bitcoin = system::settings{ selection::regtest };
+            config.server.wallet = { selection::regtest };
+            config.server.stratum_v2.payout_address =
+                address(0x42, selection::regtest);
+            config.server.stratum_v2.minimum_difficulty = 1.0e30;
+        })
+    {
+    }
+};
+
 #endif

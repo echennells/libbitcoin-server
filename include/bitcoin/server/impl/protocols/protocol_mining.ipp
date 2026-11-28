@@ -275,10 +275,12 @@ share_outcome CLASS::to_outcome(mining_channel& channel, const job& job,
     }
 
     const auto hash = out.hash();
-    if (to_uintx(hash) > to_share_target(job.difficulty))
+    const auto value = to_uintx(hash);
+    const auto share = value <= to_share_target(job.difficulty);
+    if (!share && value > chain::compact::expand(job.bits))
         return share_outcome::low_difficulty;
 
-    if (!channel.accept(hash))
+    if (!channel.accept(hash, share))
         return share_outcome::duplicate;
 
     return share_outcome::accepted;
@@ -297,6 +299,17 @@ void CLASS::accept_share(mining_channel& channel, const job& job,
             rolled));
 
     retarget(channel);
+}
+
+TEMPLATE
+double CLASS::credit(const job& job,
+    const system::chain::header& header) NOEXCEPT
+{
+    using namespace system;
+    if (to_uintx(header.hash()) > to_share_target(job.difficulty))
+        return to_share_difficulty(chain::compact::expand(job.bits));
+
+    return job.difficulty;
 }
 
 TEMPLATE
@@ -337,10 +350,12 @@ void CLASS::record_share(const mining_channel& channel, const job& job,
             break;
     }
 
+    const auto accepted = outcome == share_outcome::accepted;
+    const auto difficulty = accepted ? credit(job, header) : job.difficulty;
     this->mining()->add_share(channel.key(),
     {
-        miners::now(), job.held->context.height, job.difficulty, result
-    }, outcome == share_outcome::accepted);
+        miners::now(), job.held->context.height, difficulty, result
+    }, accepted);
 }
 
 // Difficulty.
