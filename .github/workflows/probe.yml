@@ -1,0 +1,30 @@
+name: probe release v4.0.4296
+on:
+  push:
+    branches: [ 'probe/rel4296' ]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04,     plat: linux,   arch: x64 }
+          - { os: ubuntu-24.04-arm, plat: linux,   arch: arm64 }
+          - { os: macos-15,         plat: macos,   arch: arm64 }
+          - { os: macos-15-intel,   plat: macos,   arch: x64 }
+          - { os: windows-2025,     plat: windows, arch: x64 }
+          - { os: windows-11-arm,   plat: windows, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe
+        shell: bash
+        run: bash probe.sh ${{ matrix.plat }} ${{ matrix.arch }}
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          { echo '```'; cat summary.txt; echo; cat sha256.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
