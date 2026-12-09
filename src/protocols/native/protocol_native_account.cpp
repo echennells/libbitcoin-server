@@ -292,6 +292,8 @@ void protocol_native::complete_get_account(const code& ec, uint8_t media,
         return;
 
     const auto subscribing = view == account_view::subscribe;
+    const auto subscribed = subscribing && !ec &&
+        subscribe_account(*state, media);
     const auto touches = subscribing ? release_touches() :
         database::address_touches{};
 
@@ -316,7 +318,7 @@ void protocol_native::complete_get_account(const code& ec, uint8_t media,
         }
         case account_view::subscribe:
         {
-            if (!subscribe_account(*state, media))
+            if (!subscribed)
             {
                 send_bad_request();
                 return;
