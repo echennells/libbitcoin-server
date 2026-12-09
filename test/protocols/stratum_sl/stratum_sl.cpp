@@ -809,4 +809,21 @@ BC_FIXTURE_TEST_CASE(stratum_sl__open__coinbase_tag__template_graffiti_confirmed
     BC_REQUIRE_EQUAL(hash, mined.second);
 }
 
+// signed
+
+BC_FIXTURE_TEST_CASE(stratum_sl__signed__miner_outputs_job__configured_payout, stratum_sl_signed_miner_setup_fixture)
+{
+    const auto session = start();
+    BC_REQUIRE(session.job);
+
+    const auto& job = *session.job;
+    const chain::output payout{ job.template_vouts };
+    const chain::script expected{ chain::script::to_pay_key_hash_pattern(short_hash{ 0x01 }) };
+    BC_REQUIRE_EQUAL(job.unallocated_sats, 0u);
+    BC_REQUIRE_EQUAL(job.template_vout_count, 2u);
+    BC_REQUIRE(payout.is_valid());
+    BC_REQUIRE_EQUAL(payout.value(), job.total_sats);
+    BC_REQUIRE_EQUAL(payout.script().to_data(false), expected.to_data(false));
+}
+
 BC_AUTO_TEST_SUITE_END()

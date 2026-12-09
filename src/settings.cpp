@@ -609,9 +609,9 @@ code settings::stratum_sl_server::initialize_context() NOEXCEPT
         add<size_t>(miner_outputs, two) >= varint_two_bytes))
         return network::error::invalid_configuration;
 
-    // A server managed payout pays the payout address.
+    // A server managed payout pays the payout address (signed job is closed).
     payout = {};
-    if (!enabled() || !is_zero(miner_outputs))
+    if (!enabled() || (!is_zero(miner_outputs) && !signed_jobs))
         return network::error::success;
 
     const auto ec = output_script(payout, payout_address, prefixes.p2kh,
