@@ -1123,3 +1123,40 @@ BC_AUTO_TEST_CASE(stratum_v2__submit_shares_extended__prior_block_job__stale_sha
 }
 
 BC_AUTO_TEST_SUITE_END()
+
+BC_FIXTURE_TEST_SUITE(stratum_v2_signed_tests, stratum_v2_signed_setup_fixture)
+
+// setup_connection
+// ----------------------------------------------------------------------------
+
+BC_AUTO_TEST_CASE(stratum_v2__setup_connection__signed__requires_fixed_version)
+{
+    const auto ec = upgrade();
+    send(setup_frame());
+    const auto success = receive_message<setup_connection_success>();
+    BC_REQUIRE(!ec);
+    BC_REQUIRE(success);
+    BC_REQUIRE_EQUAL(success->flags, 0x00000001u);
+}
+
+BC_AUTO_TEST_CASE(stratum_v2__setup_connection__signed_requires_standard_jobs__requires_fixed_version)
+{
+    const auto ec = upgrade();
+    send(setup_frame(2, 2, 0x00000001));
+    const auto success = receive_message<setup_connection_success>();
+    BC_REQUIRE(!ec);
+    BC_REQUIRE(success);
+    BC_REQUIRE_EQUAL(success->flags, 0x00000001u);
+}
+
+BC_AUTO_TEST_CASE(stratum_v2__setup_connection__signed_requires_version_rolling__unsupported_feature_flags)
+{
+    const auto ec = upgrade();
+    const auto error = get_error(setup_frame(2, 2, 0x00000004));
+    BC_REQUIRE(!ec);
+    BC_REQUIRE(error);
+    BC_REQUIRE_EQUAL(error->flags, 0x00000004u);
+    BC_REQUIRE_EQUAL(error->error_code, "unsupported-feature-flags");
+}
+
+BC_AUTO_TEST_SUITE_END()
