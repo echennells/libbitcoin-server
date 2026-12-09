@@ -229,6 +229,20 @@ BC_AUTO_TEST_CASE(bitcoind_wallet__getaddressinfo__receive__mine)
 
 // listunspent, getbalance, rescanblockchain
 
+BC_AUTO_TEST_CASE(bitcoind_wallet__getbalance__pooled_foreign_payment__excluded)
+{
+    const wallet::payment_address payee{ short_hash{ 0x04 }, 0x00 };
+    BC_REQUIRE(query_.set(test::rival_low));
+    BC_REQUIRE(test::pool_tx(query_, test::rival_low, 10));
+
+    rpc("createwallet", R"(["w", true])");
+    rpc("importdescriptors", import(checked("addr(" + payee.encoded() + ")")));
+    const auto balance = rpc("getbalance");
+    const auto balances = rpc("getbalances");
+    BC_REQUIRE_EQUAL(balances.at("result").at("mine").at("untrusted_pending").to_number<double>(), 3.0 / chain::satoshi_per_bitcoin);
+    BC_REQUIRE_EQUAL(balance.at("result").to_number<double>(), 0.0);
+}
+
 BC_AUTO_TEST_CASE(bitcoind_wallet__listunspent__immature_coinbase__excluded)
 {
     rpc("createwallet", R"(["w", true])");

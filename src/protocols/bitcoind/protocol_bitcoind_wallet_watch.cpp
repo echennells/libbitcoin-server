@@ -416,7 +416,8 @@ void protocol_bitcoind_wallet::handle_get_balance(const code& ec,
 
         uint64_t balance{};
         for (const auto& coin: to_coins(scan))
-            if (!coin.immature && coin.confirmations >= minimum)
+            if (!coin.immature && !is_zero(coin.confirmations) &&
+                coin.confirmations >= minimum)
                 balance += coin.output->out.value();
 
         send_result(to_btc(balance));
