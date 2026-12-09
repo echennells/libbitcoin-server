@@ -417,6 +417,22 @@ void native_setup_fixture::notify(node::event_value value)
     server_.notify(node::error::success, value);
 }
 
+std::future<bool> native_setup_fixture::delay_confirm(
+    const database::header_link& link)
+{
+    const auto confirmed = std::make_shared<std::promise<bool>>();
+    auto future = confirmed->get_future();
+    server_.get_pool_states(to_shared<database::tx_links>(), false,
+        [this, link, confirmed](const code&, const node::pool_states_cptr&)
+        {
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+            confirmed->set_value(query_.push_confirmed(link, true) &&
+                query_.pool.set_pool_block(link, true));
+        });
+
+    return future;
+}
+
 code native_setup_fixture::submit(const chain::transaction& tx)
 {
     std::promise<code> submitted{};
