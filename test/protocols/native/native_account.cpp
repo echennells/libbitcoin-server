@@ -67,6 +67,16 @@ BC_AUTO_TEST_CASE(native__account__invalid_descriptor__bad_request)
     BC_REQUIRE_EQUAL(get_status("/v1/account/wpkh(" XPUB_A "/0/*/*)?format=json"), http::status::bad_request);
 }
 
+BC_AUTO_TEST_CASE(native__account__hardened_public_element__bad_request)
+{
+    BC_REQUIRE_EQUAL(get_status("/v1/account/wpkh(" XPUB_A "/0h/*)?format=json"), http::status::bad_request);
+}
+
+BC_AUTO_TEST_CASE(native__account__hardened_public_wildcard__bad_request)
+{
+    BC_REQUIRE_EQUAL(get_status("/v1/account/wpkh(" XPUB_A "/0/*h)?format=json"), http::status::bad_request);
+}
+
 BC_AUTO_TEST_CASE(native__account__unbalanced__bad_request)
 {
     BC_REQUIRE_EQUAL(get_status("/v1/account/wpkh(" XPUB_A "/0/*?format=json"), http::status::bad_request);

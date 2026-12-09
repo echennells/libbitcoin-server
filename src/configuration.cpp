@@ -81,7 +81,8 @@ code configuration::initialize_wallet() NOEXCEPT
     for (const auto& account: wallet.accounts)
     {
         const system::wallet::descriptor watched{ account, context };
-        if (!watched || watched.has_private_keys())
+        if (!watched || watched.has_private_keys() ||
+            watched.keys(zero).empty())
         {
             server.failure = "wallet";
             return network::error::invalid_configuration;

@@ -18,6 +18,14 @@
  */
 #include "test.hpp"
 
+class configuration_accessor
+  : public configuration
+{
+public:
+    using configuration::configuration;
+    using configuration::initialize_wallet;
+};
+
 BC_AUTO_TEST_SUITE(configuration_tests)
 
 BC_AUTO_TEST_CASE(configuration__construct1__none_context__expected)
@@ -49,6 +57,15 @@ BC_AUTO_TEST_CASE(configuration__construct1__none_context__expected)
     BC_REQUIRE_EQUAL(instance.network.threads, 0u);
     BC_REQUIRE_EQUAL(instance.bitcoin.first_version, 1u);
     BC_REQUIRE_EQUAL(instance.log.application, network::levels::application_defined);
+}
+
+BC_AUTO_TEST_CASE(configuration__initialize_wallet__hardened_public_account__invalid_configuration)
+{
+    const settings::embedded_pages admin{};
+    const settings::embedded_pages native{};
+    configuration_accessor instance(system::chain::selection::mainnet, native, admin);
+    instance.server.wallet.accounts.push_back("wpkh(xpub661MyMwAqRbcFWohJWt7PHsFEJfZAvw9ZxwQoDa4SoMgsDDM1T7WK3u9E4edkC4ugRnZ8E4xDZRpk8Rnts3Nbt97dPwT52CwBdDWroaZf8U/0h/*)");
+    BC_REQUIRE(instance.initialize_wallet() == network::error::invalid_configuration);
 }
 
 BC_AUTO_TEST_SUITE_END()
