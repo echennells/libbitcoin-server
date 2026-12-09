@@ -658,10 +658,13 @@ void channel_mining::handle_decay(const code& ec) NOEXCEPT
     if (canceled(ec))
         return;
 
+    const auto span = to_floating(options_.share_interval_seconds *
+        decay_intervals);
+
     for (const auto& entry: rigs_)
     {
         auto& rig = *entry.second;
-        if (!is_zero(rig.shares()))
+        if (!is_zero(rig.shares()) || rig.elapsed() < span)
             continue;
 
         const auto difficulty = std::max(floor(rig),
