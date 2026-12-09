@@ -67,6 +67,13 @@ std::string import(const std::string& desc, bool active=false,
         (internal ? "true" : "false") + "}]]";
 }
 
+// Pooled rivals pay this p2kh script.
+std::string rival_payee() NOEXCEPT
+{
+    const wallet::payment_address address{ short_hash{ 0x04 }, 0x00 };
+    return checked("addr(" + address.encoded() + ")");
+}
+
 } // namespace
 
 BC_FIXTURE_TEST_SUITE(bitcoind_wallet_tests, bitcoind_ten_block_setup_fixture)
@@ -245,6 +252,39 @@ BC_AUTO_TEST_CASE(bitcoind_wallet__rescanblockchain__default__zero_to_top)
     const auto response = rpc("rescanblockchain");
     BC_REQUIRE_EQUAL(response.at("result").at("start_height").as_int64(), 0);
     BC_REQUIRE_EQUAL(response.at("result").at("stop_height").as_int64(), 9);
+}
+
+BC_AUTO_TEST_SUITE_END()
+
+// rival
+// ----------------------------------------------------------------------------
+
+BC_FIXTURE_TEST_SUITE(bitcoind_wallet_rival_tests, bitcoind_rival_setup_fixture)
+
+BC_AUTO_TEST_CASE(bitcoind_wallet__getbalances__pooled_rivals__chosen_rival_pending)
+{
+    rpc("createwallet", R"(["w", true])");
+    rpc("importdescriptors", import(rival_payee()));
+    const auto balances = rpc("getbalances");
+    BC_REQUIRE_EQUAL(balances.at("result").at("mine").at("untrusted_pending").to_number<double>(), 3.0 / chain::satoshi_per_bitcoin);
+}
+
+BC_AUTO_TEST_CASE(bitcoind_wallet__listunspent__pooled_rivals__chosen_rival)
+{
+    rpc("createwallet", R"(["w", true])");
+    rpc("importdescriptors", import(rival_payee()));
+    const auto unspent = rpc("listunspent", "[0]");
+    const auto& coins = unspent.at("result").as_array();
+    BC_REQUIRE_EQUAL(coins.size(), 1u);
+    BC_REQUIRE_EQUAL(coins.at(0).at("txid").as_string(), encode_hash(test::rival_low.hash(false)));
+}
+
+BC_AUTO_TEST_CASE(bitcoind_wallet__getwalletinfo__pooled_rivals__chosen_rival_counted)
+{
+    rpc("createwallet", R"(["w", true])");
+    rpc("importdescriptors", import(rival_payee()));
+    const auto info = rpc("getwalletinfo");
+    BC_REQUIRE_EQUAL(info.at("result").at("txcount").as_int64(), 1);
 }
 
 BC_AUTO_TEST_SUITE_END()
