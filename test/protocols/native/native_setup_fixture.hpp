@@ -90,6 +90,9 @@ struct native_setup_fixture
     // Validate and pool the tx (requires start).
     network::code submit(const system::chain::transaction& tx);
 
+    // Hold the pool strand, then confirm the block and its pool on it.
+    std::future<bool> delay_confirm(const database::header_link& link);
+
 protected:
     server::configuration config_;
     test::store_t store_;
