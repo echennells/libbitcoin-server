@@ -113,7 +113,10 @@ bool protocol_stratum_v2::handle_receive_open_extended_mining_channel(
     if (stopped(ec))
         return false;
 
-    if (message->min_extranonce_size > options_.extranonce_size)
+    // A signed job (signet) leaves an extended rig no extranonce.
+    const auto whole = channel_->is_signed();
+    const auto rolled = whole ? uint8_t{} : options_.extranonce_size;
+    if (message->min_extranonce_size > rolled)
     {
         open_failed(message->request_id, "min-extranonce-size-too-large");
         return true;

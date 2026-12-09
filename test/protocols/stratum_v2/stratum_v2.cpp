@@ -1159,4 +1159,17 @@ BC_AUTO_TEST_CASE(stratum_v2__setup_connection__signed_requires_version_rolling_
     BC_REQUIRE_EQUAL(error->error_code, "unsupported-feature-flags");
 }
 
+// open_extended_mining_channel
+// ----------------------------------------------------------------------------
+
+BC_AUTO_TEST_CASE(stratum_v2__open_extended_mining_channel__signed_min_extranonce_above_zero__min_extranonce_size_too_large)
+{
+    const auto ready = setup();
+    open_extended(user(), 0.0f, maximum_target, 1);
+    const auto error = receive_message<open_mining_channel_error>();
+    BC_REQUIRE(ready);
+    BC_REQUIRE(error);
+    BC_REQUIRE_EQUAL(error->error_code, "min-extranonce-size-too-large");
+}
+
 BC_AUTO_TEST_SUITE_END()
