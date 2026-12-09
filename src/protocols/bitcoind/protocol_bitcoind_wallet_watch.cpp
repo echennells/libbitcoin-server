@@ -939,7 +939,7 @@ void protocol_bitcoind_wallet::complete_wallet_scan(const code& ec,
 // A json number as a count, negative as zero.
 size_t protocol_bitcoind_wallet::to_count(double value) NOEXCEPT
 {
-    return value > 0.0 ? static_cast<size_t>(value) : zero;
+    return value > 0.0 ? to_truncated_integer(value) : zero;
 }
 
 // The descriptor of an importdescriptors request, else its error.
@@ -1037,7 +1037,13 @@ protocol_bitcoind_wallet::to_descriptor(watch_descriptor& out,
     out.end = descriptor.ranged() ? default_range_end : zero;
     if (const auto end = number("range"))
     {
-        out.end = possible_narrow_cast<uint32_t>(to_count(*end));
+        if (!to_integer(out.end, *end))
+        {
+            return failure
+            {
+                error::bitcoind::invalid_parameter, "Range is out of bounds"
+            };
+        }
     }
     else if (const auto range = field("range"); range &&
         std::holds_alternative<array_t>(range->value()))
@@ -1056,13 +1062,24 @@ protocol_bitcoind_wallet::to_descriptor(watch_descriptor& out,
 
         const auto first = std::get<number_t>(pair.front().value());
         const auto last = std::get<number_t>(pair.back().value());
-        out.begin = possible_narrow_cast<uint32_t>(to_count(first));
-        out.end = possible_narrow_cast<uint32_t>(to_count(last));
+        if (!to_integer(out.begin, first) || !to_integer(out.end, last))
+        {
+            return failure
+            {
+                error::bitcoind::invalid_parameter, "Range is out of bounds"
+            };
+        }
     }
 
     out.next = out.begin;
-    if (const auto next = number("next_index"))
-        out.next = possible_narrow_cast<uint32_t>(to_count(*next));
+    if (const auto next = number("next_index"); next &&
+        !to_integer(out.next, *next))
+    {
+        return failure
+        {
+            error::bitcoind::invalid_parameter, "next_index is out of range"
+        };
+    }
 
     const auto& time = timestamp->value();
     out.timestamp = std::holds_alternative<number_t>(time) ?

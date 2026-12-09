@@ -176,6 +176,30 @@ BC_AUTO_TEST_CASE(bitcoind_wallet__importdescriptors__private_key__wallet_error)
     BC_REQUIRE_EQUAL(response.at("result").at(0).at("error").at("code").as_int64(), -4);
 }
 
+BC_AUTO_TEST_CASE(bitcoind_wallet__importdescriptors__range_overflow__invalid_parameter)
+{
+    rpc("createwallet", R"(["w", true])");
+    const auto response = rpc("importdescriptors", R"([[{"desc":")" + receive() + R"(","timestamp":"now","range":4294967301}]])");
+    BC_REQUIRE(!response.at("result").at(0).at("success").as_bool());
+    BC_REQUIRE_EQUAL(response.at("result").at(0).at("error").at("code").as_int64(), -8);
+}
+
+BC_AUTO_TEST_CASE(bitcoind_wallet__importdescriptors__range_pair_overflow__invalid_parameter)
+{
+    rpc("createwallet", R"(["w", true])");
+    const auto response = rpc("importdescriptors", R"([[{"desc":")" + receive() + R"(","timestamp":"now","range":[0,4294967301]}]])");
+    BC_REQUIRE(!response.at("result").at(0).at("success").as_bool());
+    BC_REQUIRE_EQUAL(response.at("result").at(0).at("error").at("code").as_int64(), -8);
+}
+
+BC_AUTO_TEST_CASE(bitcoind_wallet__importdescriptors__next_index_overflow__invalid_parameter)
+{
+    rpc("createwallet", R"(["w", true])");
+    const auto response = rpc("importdescriptors", R"([[{"desc":")" + receive() + R"(","timestamp":"now","active":true,"next_index":4294967296}]])");
+    BC_REQUIRE(!response.at("result").at(0).at("success").as_bool());
+    BC_REQUIRE_EQUAL(response.at("result").at(0).at("error").at("code").as_int64(), -8);
+}
+
 BC_AUTO_TEST_CASE(bitcoind_wallet__listdescriptors__imported__public_descriptor)
 {
     rpc("createwallet", R"(["w", true])");
@@ -266,6 +290,14 @@ BC_AUTO_TEST_CASE(bitcoind_wallet__rescanblockchain__default__zero_to_top)
     const auto response = rpc("rescanblockchain");
     BC_REQUIRE_EQUAL(response.at("result").at("start_height").as_int64(), 0);
     BC_REQUIRE_EQUAL(response.at("result").at("stop_height").as_int64(), 9);
+}
+
+BC_AUTO_TEST_CASE(bitcoind_wallet__rescanblockchain__stop_overflow__invalid_parameter)
+{
+    rpc("createwallet", R"(["w", true])");
+    const auto response = rpc("rescanblockchain", "[0, 1e20]");
+    BC_REQUIRE(response.as_object().contains("error"));
+    BC_REQUIRE_EQUAL(code_of(response), -8);
 }
 
 BC_AUTO_TEST_SUITE_END()
