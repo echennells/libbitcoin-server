@@ -1123,3 +1123,20 @@ BC_AUTO_TEST_CASE(stratum_v2__submit_shares_extended__prior_block_job__stale_sha
 }
 
 BC_AUTO_TEST_SUITE_END()
+
+BC_FIXTURE_TEST_SUITE(stratum_v2_signed_tests, stratum_v2_signed_setup_fixture)
+
+// open_extended_mining_channel
+// ----------------------------------------------------------------------------
+
+BC_AUTO_TEST_CASE(stratum_v2__open_extended_mining_channel__signed_min_extranonce_above_zero__min_extranonce_size_too_large)
+{
+    const auto ready = setup();
+    open_extended(user(), 0.0f, maximum_target, 1);
+    const auto error = receive_message<open_mining_channel_error>();
+    BC_REQUIRE(ready);
+    BC_REQUIRE(error);
+    BC_REQUIRE_EQUAL(error->error_code, "min-extranonce-size-too-large");
+}
+
+BC_AUTO_TEST_SUITE_END()

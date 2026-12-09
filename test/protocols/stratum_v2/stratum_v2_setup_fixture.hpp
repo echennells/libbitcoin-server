@@ -306,6 +306,27 @@ struct stratum_v2_authorize_timeout_setup_fixture
     }
 };
 
+/// As ten block, on a keyed signet, so jobs are signed.
+struct stratum_v2_signed_setup_fixture
+  : stratum_v2_setup_fixture
+{
+    inline stratum_v2_signed_setup_fixture()
+      : stratum_v2_setup_fixture([](test::query_t& query)
+        {
+            return test::setup_ten_block_store(query);
+        }, [](configuration& config)
+        {
+            const system::wallet::ec_private key{ system::one_hash };
+            const auto push = "[" + key.to_public().encoded() + "]";
+            const system::chain::script challenge{ push + " checksig" };
+            config.bitcoin.forks.signet = true;
+            config.bitcoin.signet_challenge = challenge;
+            config.server.signet.keys = { key.encoded() };
+        })
+    {
+    }
+};
+
 /// Store with a pooled transaction, so the template has a branch and fees.
 struct stratum_v2_broadcast_setup_fixture
   : stratum_v2_setup_fixture
