@@ -647,6 +647,32 @@ BC_AUTO_TEST_CASE(stratum_v1__mining_notify__no_shares__difficulty_decayed)
     BC_REQUIRE(!reissued.at("params").as_array().at(8).as_bool());
 }
 
+BC_AUTO_TEST_CASE(stratum_v1__mining_submit__share_within_decay_intervals__difficulty_not_decayed)
+{
+    const auto suggested = get(R"({"id":5,"method":"mining.suggest_difficulty","params":[4.0e-12]})");
+    subscribe();
+    authorize(address(0x01));
+    const auto initial = receive();
+    receive();
+    const auto decayed = receive();
+    const auto job = receive();
+    std::this_thread::sleep_for(std::chrono::seconds(2));
+    const auto accepted = submit_shares(job, 16);
+    const auto raised = receive();
+    const auto reissued = receive();
+    std::this_thread::sleep_for(std::chrono::seconds(3));
+    const auto response = submit(reissued, "00000001", "00000000");
+    BC_REQUIRE(suggested.at("result").as_bool());
+    BC_REQUIRE_EQUAL(initial.at("params").as_array().at(0).as_double(), stratum_v1_minimum_difficulty * 4.0);
+    BC_REQUIRE_EQUAL(decayed.at("params").as_array().at(0).as_double(), stratum_v1_minimum_difficulty);
+    BC_REQUIRE(job.at("method").as_string() == "mining.notify");
+    BC_REQUIRE(accepted);
+    BC_REQUIRE_EQUAL(raised.at("params").as_array().at(0).as_double(), stratum_v1_minimum_difficulty * 4.0);
+    BC_REQUIRE(reissued.at("method").as_string() == "mining.notify");
+    BC_REQUIRE(response.as_object().contains("result"));
+    BC_REQUIRE(response.at("result").as_bool());
+}
+
 BC_AUTO_TEST_SUITE_END()
 
 BC_FIXTURE_TEST_SUITE(stratum_v1_credential_tests, stratum_v1_credential_setup_fixture)
