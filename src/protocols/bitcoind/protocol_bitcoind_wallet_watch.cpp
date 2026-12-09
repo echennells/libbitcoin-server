@@ -1098,16 +1098,18 @@ protocol_bitcoind_wallet::wallet_coins protocol_bitcoind_wallet::to_coins(
 std::string protocol_bitcoind_wallet::to_address_type(
     const wallet::descriptor& descriptor) NOEXCEPT
 {
-    const auto scripts = descriptor.scripts(zero);
-    if (scripts.empty())
+    const auto signings = descriptor.signings(zero);
+    if (signings.empty())
         return {};
 
-    const auto& ops = scripts.front().ops();
-    if (chain::script::is_pay_key_hash_pattern(ops))
-        return "legacy";
-
-    if (chain::script::is_pay_script_hash_pattern(ops))
+    const auto& ops = signings.front().script.ops();
+    const auto& embedded = signings.front().embedded;
+    if (embedded && chain::script::is_pay_witness_pattern(embedded->ops()))
         return "p2sh-segwit";
+
+    if (chain::script::is_pay_key_hash_pattern(ops) ||
+        chain::script::is_pay_script_hash_pattern(ops))
+        return "legacy";
 
     if (chain::script::is_pay_witness_key_hash_pattern(ops) ||
         chain::script::is_pay_witness_script_hash_pattern(ops))
