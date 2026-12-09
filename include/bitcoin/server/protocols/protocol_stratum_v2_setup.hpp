@@ -53,6 +53,9 @@ public:
         requires_standard_jobs | requires_version_rolling
     };
 
+    /// The setup flag of the server, its jobs not version rolling.
+    static constexpr uint32_t requires_fixed_version{ 0x00000001 };
+
     inline protocol_stratum_v2_setup(const auto& session,
         const network::channel::ptr& channel,
         const options_t& options) NOEXCEPT

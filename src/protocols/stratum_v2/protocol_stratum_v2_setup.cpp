@@ -138,7 +138,10 @@ bool protocol_stratum_v2_setup::handle_receive_setup_connection(
         return false;
     }
 
-    const auto unsupported = bit_and(message->flags, bit_not(supported));
+    // Signed job commits to its version.
+    const auto fixed = channel_->is_signed();
+    const auto served = fixed ? requires_standard_jobs : supported;
+    const auto unsupported = bit_and(message->flags, bit_not(served));
     if (!is_zero(unsupported))
     {
         refuse(unsupported, "unsupported-feature-flags");
@@ -148,7 +151,8 @@ bool protocol_stratum_v2_setup::handle_receive_setup_connection(
     channel_->set_client(message->firmware.empty() ? message->vendor :
         message->vendor + " " + message->firmware);
     channel_->set_handshaked();
-    const setup_connection_success success{ version, {} };
+    const auto flags = fixed ? requires_fixed_version : uint32_t{};
+    const setup_connection_success success{ version, flags };
     SEND(success, finished, _1, network::error::success);
     return false;
 }
