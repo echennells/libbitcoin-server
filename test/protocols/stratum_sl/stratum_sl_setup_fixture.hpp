@@ -258,6 +258,28 @@ struct stratum_sl_miner_setup_fixture
     }
 };
 
+/// As miner, on a keyed signet, so jobs are signed (closed).
+struct stratum_sl_signed_miner_setup_fixture
+  : stratum_sl_setup_fixture
+{
+    inline stratum_sl_signed_miner_setup_fixture()
+      : stratum_sl_setup_fixture([](test::query_t& query)
+        {
+            return test::setup_ten_block_store(query);
+        }, [](configuration& config)
+        {
+            const system::wallet::ec_private key{ system::one_hash };
+            const auto push = "[" + key.to_public().encoded() + "]";
+            const system::chain::script challenge{ push + " checksig" };
+            config.bitcoin.forks.signet = true;
+            config.bitcoin.signet_challenge = challenge;
+            config.server.signet.keys = { key.encoded() };
+            config.server.stratum_sl.miner_outputs = 4;
+        })
+    {
+    }
+};
+
 /// Store with a pooled transaction, so the template has a branch and fees.
 struct stratum_sl_broadcast_setup_fixture
   : stratum_sl_setup_fixture
