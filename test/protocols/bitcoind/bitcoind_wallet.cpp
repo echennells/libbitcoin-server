@@ -29,6 +29,8 @@ namespace {
 #define ABANDON_84_RECEIVE0 "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu"
 #define ABANDON_84_RECEIVE1 "bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g"
 #define ABANDON_84_CHANGE0 "bc1q8c6fshw2dlwun7ekn9qwf37cu2rn755upcp6el"
+#define ABANDON_84_SH_RECEIVE0 "3GtVZYzsKF6Feikdjd4bDyPdAiyeHANY9b"
+#define ABANDON_84_SH_SORTEDMULTI0 "3HxA2Z4RMcuFmftNxmwkeppvwkNjEUebxQ"
 #define MAINNET_M "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi"
 
 int64_t code_of(const json::value& response) NOEXCEPT
@@ -57,6 +59,17 @@ std::string receive() NOEXCEPT
 std::string change() NOEXCEPT
 {
     return checked("wpkh(" + account_xpub() + "/1/*)");
+}
+
+std::string sh_receive() NOEXCEPT
+{
+    return checked("sh(wpkh(" + account_xpub() + "/0/*))");
+}
+
+std::string sh_sortedmulti() NOEXCEPT
+{
+    return checked("sh(sortedmulti(2," + account_xpub() + "/0/*," +
+        account_xpub() + "/1/*))");
 }
 
 std::string import(const std::string& desc, bool active=false,
@@ -213,6 +226,17 @@ BC_AUTO_TEST_CASE(bitcoind_wallet__listdescriptors__imported__public_descriptor)
     BC_REQUIRE_EQUAL(code_of(secret), -4);
 }
 
+BC_AUTO_TEST_CASE(bitcoind_wallet__importdescriptors__active_sh_sortedmulti__sh_receive_active)
+{
+    rpc("createwallet", R"(["w", true])");
+    rpc("importdescriptors", import(sh_receive(), true));
+    rpc("importdescriptors", import(sh_sortedmulti(), true));
+    const auto listed = rpc("listdescriptors");
+    const auto response = rpc("getnewaddress", R"(["", "p2sh-segwit"])");
+    BC_REQUIRE(listed.at("result").at("descriptors").at(0).at("active").as_bool());
+    BC_REQUIRE_EQUAL(response.at("result").as_string(), ABANDON_84_SH_RECEIVE0);
+}
+
 // getnewaddress, getrawchangeaddress, getaddressinfo
 
 BC_AUTO_TEST_CASE(bitcoind_wallet__getnewaddress__active_receive__sequential)
@@ -244,6 +268,22 @@ BC_AUTO_TEST_CASE(bitcoind_wallet__getnewaddress__unknown_type__invalid_address_
 {
     rpc("createwallet", R"(["w", true])");
     BC_REQUIRE_EQUAL(code_of(rpc("getnewaddress", R"(["", "bogus"])")), -5);
+}
+
+BC_AUTO_TEST_CASE(bitcoind_wallet__getnewaddress__active_sh_sortedmulti_p2sh_segwit__keypool_ran_out)
+{
+    rpc("createwallet", R"(["w", true])");
+    rpc("importdescriptors", import(sh_sortedmulti(), true));
+    const auto response = rpc("getnewaddress", R"(["", "p2sh-segwit"])");
+    BC_REQUIRE_EQUAL(response.at("error").at("code").as_int64(), -12);
+}
+
+BC_AUTO_TEST_CASE(bitcoind_wallet__getnewaddress__active_sh_sortedmulti_legacy__first_address)
+{
+    rpc("createwallet", R"(["w", true])");
+    rpc("importdescriptors", import(sh_sortedmulti(), true));
+    const auto response = rpc("getnewaddress", R"(["", "legacy"])");
+    BC_REQUIRE_EQUAL(response.at("result").as_string(), ABANDON_84_SH_SORTEDMULTI0);
 }
 
 BC_AUTO_TEST_CASE(bitcoind_wallet__getaddressinfo__receive__mine)
