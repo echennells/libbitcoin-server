@@ -1019,6 +1019,16 @@ protocol_bitcoind_wallet::to_descriptor(watch_descriptor& out,
         };
     }
 
+    if (descriptor.keys(zero).empty())
+    {
+        return failure
+        {
+            error::bitcoind::wallet_error,
+            "Cannot expand descriptor. Probably because of hardened "
+            "derivations without private keys provided"
+        };
+    }
+
     out = {};
     out.descriptor = descriptor;
     out.active = boolean("active");

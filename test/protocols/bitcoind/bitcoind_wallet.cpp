@@ -169,6 +169,31 @@ BC_AUTO_TEST_CASE(bitcoind_wallet__importdescriptors__private_key__wallet_error)
     BC_REQUIRE_EQUAL(response.at("result").at(0).at("error").at("code").as_int64(), -4);
 }
 
+BC_AUTO_TEST_CASE(bitcoind_wallet__importdescriptors__hardened_public_element__wallet_error)
+{
+    rpc("createwallet", R"(["w", true])");
+    const auto response = rpc("importdescriptors", import(checked("wpkh(" + account_xpub() + "/0h/*)")));
+    BC_REQUIRE(!response.at("result").at(0).at("success").as_bool());
+    BC_REQUIRE_EQUAL(response.at("result").at(0).at("error").at("code").as_int64(), -4);
+}
+
+BC_AUTO_TEST_CASE(bitcoind_wallet__importdescriptors__hardened_public_wildcard__wallet_error)
+{
+    rpc("createwallet", R"(["w", true])");
+    const auto response = rpc("importdescriptors", import(checked("wpkh(" + account_xpub() + "/0/*h)")));
+    BC_REQUIRE(!response.at("result").at(0).at("success").as_bool());
+    BC_REQUIRE_EQUAL(response.at("result").at(0).at("error").at("code").as_int64(), -4);
+}
+
+BC_AUTO_TEST_CASE(bitcoind_wallet__importdescriptors__used_key_and_hardened_public__immature_balance)
+{
+    rpc("createwallet", R"(["w", true])");
+    rpc("importdescriptors", import(checked("pk(" BLOCK1_KEY ")")));
+    rpc("importdescriptors", import(checked("wpkh(" + account_xpub() + "/0h/*)")));
+    const auto balances = rpc("getbalances");
+    BC_REQUIRE_EQUAL(balances.at("result").at("mine").at("immature").to_number<double>(), 50.0);
+}
+
 BC_AUTO_TEST_CASE(bitcoind_wallet__listdescriptors__imported__public_descriptor)
 {
     rpc("createwallet", R"(["w", true])");

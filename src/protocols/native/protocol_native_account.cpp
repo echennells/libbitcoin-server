@@ -126,7 +126,8 @@ protocol_native::account_state::account_state(const std::string& expression,
 bool protocol_native::account_state::is_valid() const NOEXCEPT
 {
     const auto& watched = account.branches.front().descriptor;
-    return watched && !watched.has_private_keys();
+    return watched && !watched.has_private_keys() &&
+        !watched.keys(zero).empty();
 }
 
 void protocol_native::get_account_view(uint8_t media,
