@@ -197,6 +197,29 @@ BC_AUTO_TEST_CASE(native__ws_account_subscribe__pooled_spend__unconfirmed_tx)
     BC_REQUIRE(data.at("removed").as_array().empty());
 }
 
+BC_AUTO_TEST_CASE(native__ws_account_subscribe__confirmed_during_update__not_removed)
+{
+    const auto& coinbase = *test::pruned_block10.transactions_ptr()->front();
+    const auto& spend = *test::mock_block11.transactions_ptr()->front();
+    const system::chain::block block10{ test::pruned_block10.header(), system::chain::transactions{ coinbase, spend } };
+    BC_REQUIRE(query_.set(block10, database::context{ 0, 10, 0 }, {}, false, false));
+    BC_REQUIRE(!ws_upgrade());
+    BC_REQUIRE(!ws_get_json("/v1/account/" BLOCK3_PK "/subscribe?format=json").at("txs").as_array().empty());
+
+    const auto link = query_.to_header(block10.hash());
+    auto confirmed = delay_confirm(link);
+    notify(node::chases::transaction{ query_.to_tx(spend.hash(false)).value });
+    BC_REQUIRE(confirmed.get());
+
+    notify(node::chases::block{ link.value });
+    const auto notification = test::parse_json(system::to_string(ws_receive()));
+    const auto& data = notification.at("data");
+    BC_REQUIRE(data.at("removed").as_array().empty());
+    BC_REQUIRE_EQUAL(data.at("txs").as_array().size(), 1u);
+    BC_REQUIRE_EQUAL(data.at("txs").at(0).at("hash").as_string(), system::encode_hash(spend.hash(false)));
+    BC_REQUIRE_EQUAL(data.at("txs").at(0).at("height").to_number<uint64_t>(), 10u);
+}
+
 BC_AUTO_TEST_SUITE_END()
 
 BC_FIXTURE_TEST_SUITE(native_account_rival_tests, native_rival_address_setup_fixture)

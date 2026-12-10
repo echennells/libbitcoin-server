@@ -697,7 +697,7 @@ void protocol_native::complete_update_account(const code& ec,
             if (state.unconfirmed.insert(key).second || touched)
                 changed.push_back(std::move(tx));
         }
-        else if (status != database::tx_state::confirmed)
+        else if (!archive().is_confirmed_tx(tx.link))
         {
             if (is_nonzero(state.unconfirmed.erase(key)) || touched)
                 removed.emplace_back(tx.hash, status);
