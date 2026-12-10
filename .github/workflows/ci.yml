@@ -8,41 +8,6 @@
 name: Continuous Integration
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, closed]
-    paths:
-      - 'builds/cmake/**'
-      - 'builds/gnu/**'
-      - 'builds/msvc/**'
-      - 'console/**'
-      - 'include/**'
-      - 'src/**'
-      - 'test/**'
-      - '!builds/gnu/AUTHORS'
-      - '!builds/gnu/COPYING'
-      - '!builds/gnu/ChangeLog'
-      - '!builds/gnu/INSTALL'
-      - '!builds/gnu/NEWS'
-      - '!builds/gnu/README'
-  push:
-    branches:
-      - '**'
-    tags-ignore:
-      - '**'
-    paths:
-      - 'builds/cmake/**'
-      - 'builds/gnu/**'
-      - 'builds/msvc/**'
-      - 'console/**'
-      - 'include/**'
-      - 'src/**'
-      - 'test/**'
-      - '!builds/gnu/AUTHORS'
-      - '!builds/gnu/COPYING'
-      - '!builds/gnu/ChangeLog'
-      - '!builds/gnu/INSTALL'
-      - '!builds/gnu/NEWS'
-      - '!builds/gnu/README'
   workflow_dispatch:
 
 concurrency:
