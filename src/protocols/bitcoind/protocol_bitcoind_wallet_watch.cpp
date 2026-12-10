@@ -841,7 +841,7 @@ code protocol_bitcoind_wallet::scan_count(const wallet_scan_ptr& scan,
         canceled_, scan->account, walks, options().maximum_history, turbo_))
         return ec;
 
-    get_states(pending, true,
+    get_states(pending, options().conflicts,
         BIND(handle_count_states, _1, _2, scan, gate, confirmed));
 
     return error::success;
@@ -898,7 +898,8 @@ code protocol_bitcoind_wallet::scan_coins(const wallet_scan_ptr& scan,
         }
     }
 
-    get_states(pending, true, BIND(handle_coin_states, _1, _2, scan, gate));
+    get_states(pending, options().conflicts,
+        BIND(handle_coin_states, _1, _2, scan, gate));
     return error::success;
 }
 
