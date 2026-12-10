@@ -250,16 +250,15 @@ static bool set_confirmation(watched_tx& tx, const node::query& query) NOEXCEPT
     database::tx_link strong{};
     tx.coinbase = query.is_coinbase(tx.link);
     const auto block = query.find_strong(strong, tx.link);
-    if (block.is_terminal())
+    const auto height = query.get_confirmed_height(block);
+    if (height.is_terminal())
         return true;
 
-    size_t height{};
-    if (!query.get_height(height, block) ||
-        !query.get_tx_position(tx.position, strong, block) ||
+    if (!query.get_tx_position(tx.position, strong, block) ||
         !query.get_timestamp(tx.time, block))
         return false;
 
-    tx.height = height;
+    tx.height = height.value;
     return true;
 }
 

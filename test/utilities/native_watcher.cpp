@@ -23,6 +23,9 @@ using namespace system::wallet;
 
 // Block 1 coinbase pays its key (p2pk).
 #define BLOCK1_KEY "0496b538e853519c726a2c91e61ec11600ae1390813a627c66fb8be7947be63c52da7589379515d4e0a604f8141781e62294721166bf621e73a82cbf2342c858ee"
+
+// Block 9 coinbase pays its key (p2pk).
+#define BLOCK9_KEY "0411db93e1dcdb8a016b49840f8c53bc1eb68a382e97b1482ecad7b148a6909a5cb2e0eaddfb84ccf9744464f82e160bfa9b8b64f9d4c03f999b8643f656b412a3"
 #define XPUB_A "xpub661MyMwAqRbcFWohJWt7PHsFEJfZAvw9ZxwQoDa4SoMgsDDM1T7WK3u9E4edkC4ugRnZ8E4xDZRpk8Rnts3Nbt97dPwT52CwBdDWroaZf8U"
 
 struct native_watcher_setup_fixture
@@ -181,6 +184,33 @@ BC_AUTO_TEST_CASE(native_watcher__get_watched_txs__links__scanned_outputs)
     BC_REQUIRE_EQUAL(txs.back().outputs.front().value, 5'000'000'000u);
     BC_REQUIRE(txs.back().outputs.front().key == out.branches.front().used.front().key);
     BC_REQUIRE(txs.back().inputs.empty());
+}
+
+BC_AUTO_TEST_CASE(native_watcher__get_watched_txs__strong_unconfirmed__unconfirmed)
+{
+    server::watched_account out{};
+    std::vector<server::watched_tx> txs{};
+    out.branches.push_back({ descriptor("pk(" BLOCK9_KEY ")") });
+    BC_REQUIRE(query_.pop_confirmed());
+    BC_REQUIRE(query_.set_strong(query_.to_header(test::block9_hash)));
+    BC_REQUIRE(!server::scan_branch(out.branches.front(), query_, cancel_, limit));
+    BC_REQUIRE(!server::get_watched_txs(txs, query_, cancel_, out, limit));
+    BC_REQUIRE_EQUAL(txs.size(), 1u);
+    BC_REQUIRE(!txs.front().height.has_value());
+}
+
+BC_AUTO_TEST_CASE(native_watcher__get_watched_txs__links_strong_unconfirmed__unconfirmed)
+{
+    server::watched_account out{};
+    std::vector<server::watched_tx> txs{};
+    out.branches.push_back({ descriptor("pk(" BLOCK9_KEY ")") });
+    const database::tx_links links{ query_.to_tx(test::block9.transactions_ptr()->front()->hash(false)) };
+    BC_REQUIRE(query_.pop_confirmed());
+    BC_REQUIRE(query_.set_strong(query_.to_header(test::block9_hash)));
+    BC_REQUIRE(!server::scan_branch(out.branches.front(), query_, cancel_, limit));
+    BC_REQUIRE(!server::get_watched_txs(txs, query_, cancel_, out, links));
+    BC_REQUIRE_EQUAL(txs.size(), 1u);
+    BC_REQUIRE(!txs.front().height.has_value());
 }
 
 BC_AUTO_TEST_CASE(native_watcher__get_watched_txs__links_canceled__canceled)

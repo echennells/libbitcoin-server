@@ -24,6 +24,7 @@ namespace http = network::http;
 // Block 1 coinbase pays its key (p2pk), with the parentheses url encoded.
 #define BLOCK1_PK "pk%280496b538e853519c726a2c91e61ec11600ae1390813a627c66fb8be7947be63c52da7589379515d4e0a604f8141781e62294721166bf621e73a82cbf2342c858ee%29"
 #define BLOCK3_PK "pk%280494b9d3e76c5b1629ecf97fff95d7a4bbdac87cc26099ada28066c6ff1eb9191223cd897194a08d0c2726c5747f1db49e8cf90e75dc3e3550ae9b30086f3cd5aa%29"
+#define BLOCK9_PK "pk%280411db93e1dcdb8a016b49840f8c53bc1eb68a382e97b1482ecad7b148a6909a5cb2e0eaddfb84ccf9744464f82e160bfa9b8b64f9d4c03f999b8643f656b412a3%29"
 #define XPUB_A "xpub661MyMwAqRbcFWohJWt7PHsFEJfZAvw9ZxwQoDa4SoMgsDDM1T7WK3u9E4edkC4ugRnZ8E4xDZRpk8Rnts3Nbt97dPwT52CwBdDWroaZf8U"
 
 // Block 1 coinbase output script hash, as an addr descriptor.
@@ -59,6 +60,16 @@ BC_AUTO_TEST_CASE(native__account__unused_ranged__one_branch)
 {
     const auto response = get_json("/v1/account/wpkh(" XPUB_A "/0/*)?format=json");
     BC_REQUIRE_EQUAL(response.at("branches").as_array().size(), 1u);
+    BC_REQUIRE(response.at("txs").as_array().empty());
+}
+
+BC_AUTO_TEST_CASE(native__account__strong_unconfirmed__excluded)
+{
+    BC_REQUIRE(query_.pop_confirmed());
+    BC_REQUIRE(query_.set_strong(query_.to_header(test::block9_hash)));
+
+    const auto response = get_json("/v1/account/" BLOCK9_PK "?format=json");
+    BC_REQUIRE_EQUAL(response.at("height").to_number<uint64_t>(), 8u);
     BC_REQUIRE(response.at("txs").as_array().empty());
 }
 
