@@ -56,8 +56,8 @@ REC=$($S < /dev/null 2>/dev/null | tr -d '\r')
 say "== tiers: --version / --hardware"
 for t in $TIERS; do
   b=$(name $t)
-  v=$(./$b --version < /dev/null 2>&1 | tr -d '\r'); rc=$?
-  h=$(./$b --hardware < /dev/null 2>&1 | tr -d '\r'); hrc=$?
+  v=$(./$b --version < /dev/null 2>&1); rc=$?; v=$(echo "$v" | tr -d '\r')
+  h=$(./$b --hardware < /dev/null 2>&1); hrc=$?; h=$(echo "$h" | tr -d '\r')
   say "$b | version rc=$rc: $(echo "$v" | grep -m1 -E 'libbitcoin-server|lacks|rror' | tr -s ' .' ' ') | hardware rc=$hrc: $(echo "$h" | grep -E '^(build|platform)' | tr '\n' ' ')"
   echo "$v" > ../out/version-$b.txt; echo "$h" > ../out/hardware-$b.txt
 done
@@ -70,7 +70,8 @@ case $PLAT in
     for b in $(name base) selector-$PLAT-$ARCH bx-$PLAT-$ARCH; do
       say "$b codesign: $(codesign -dv --verbose=2 $b 2>&1 | grep -E '^(Signature|Authority|TeamIdentifier|Timestamp|Runtime Version|CodeDirectory)' | tr '\n' ' ')"
       say "$b spctl: $(spctl -a -t exec -vv $b 2>&1 | tr '\n' ' ')"
-      say "$b notarization: $(codesign -dvvv $b 2>&1 | grep -i -E 'notar|ticket' | tr '\n' ' ') | stapler: $(xcrun stapler validate $b 2>&1 | tail -1)"
+      say "$b syspolicy_check: $(syspolicy_check distribution $b 2>&1 | tr '\n' ' ' | cut -c1-300)"
+      say "$b spctl(install): $(spctl -a -t install -vv $b 2>&1 | tr '\n' ' ')"
     done
     say "all tiers codesign verify: $(for t in $TIERS; do codesign -v $(name $t) 2>&1 > /dev/null && printf 'ok ' || printf 'FAIL(%s) ' $(name $t); done)";;
   windows)
@@ -103,7 +104,8 @@ if [ -n "$REC" ] && [ -x "$B" ]; then
   sleep 90
   say "rpc getblockcount: $(curl -s -m 10 -X POST -d '{"jsonrpc":"1.0","id":1,"method":"getblockcount","params":[]}' http://127.0.0.1:18443/ | tr -d '\r' | head -c 200)"
   if [ $PLAT = windows ]; then
-    kill $pid 2>/dev/null; sleep 5; say "stop: hard kill (no console Ctrl-C from bash on Windows)"
+    say "stop: $(powershell -NoProfile -ExecutionPolicy Bypass -File ../ctrlc.ps1 $pid 2>&1 | tr -d '\r' | tr '\n' ' ')"
+    sleep 3; kill -0 $pid 2>/dev/null && { say "stop: still alive after Ctrl-C, hard kill"; kill $pid; }
   else
     kill -INT $pid; for i in $(seq 1 90); do kill -0 $pid 2>/dev/null || break; sleep 1; done
     wait $pid; say "stop: SIGINT, exit rc=$? after ${i}s, shutdown_marker=$(grep -c '== shutdown ==' run.log) stopped_ok=$(grep -c -i 'stopped successfully' run.log)"

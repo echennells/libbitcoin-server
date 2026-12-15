@@ -1,4 +1,4 @@
-name: probe release v4.0.4587 / bx v4.0.2995 / selector v4.0.10784
+name: probe release v4.0.4587 (round 2)
 on:
   push:
     branches: [ 'probe/rel4587' ]
