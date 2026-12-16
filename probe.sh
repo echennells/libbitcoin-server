@@ -104,13 +104,15 @@ if [ -n "$REC" ] && [ -x "$B" ]; then
   sleep 90
   say "rpc getblockcount: $(curl -s -m 10 -X POST -d '{"jsonrpc":"1.0","id":1,"method":"getblockcount","params":[]}' http://127.0.0.1:18443/ | tr -d '\r' | head -c 200)"
   if [ $PLAT = windows ]; then
-    say "stop: $(powershell -NoProfile -ExecutionPolicy Bypass -File ../ctrlc.ps1 $pid 2>&1 | tr -d '\r' | tr '\n' ' ')"
+    WINPID=$(cat /proc/$pid/winpid 2>/dev/null); say "stop: msys pid=$pid winpid=$WINPID: $(powershell -NoProfile -ExecutionPolicy Bypass -File ../ctrlc.ps1 ${WINPID:-$pid} 2>&1 | tr -d '\r' | tr '\n' ' ')"
+    say "stop log: shutdown_marker=$(grep -c '== shutdown ==' run.log) stopped_ok=$(grep -c -i 'stopped successfully' run.log)"
     sleep 3; kill -0 $pid 2>/dev/null && { say "stop: still alive after Ctrl-C, hard kill"; kill $pid; }
   else
     kill -INT $pid; for i in $(seq 1 90); do kill -0 $pid 2>/dev/null || break; sleep 1; done
     wait $pid; say "stop: SIGINT, exit rc=$? after ${i}s, shutdown_marker=$(grep -c '== shutdown ==' run.log) stopped_ok=$(grep -c -i 'stopped successfully' run.log)"
   fi
   say "log: faults=$(grep -a -c -i -E 'fault|Illegal|Segmentation|Floating|Aborted|terminate called|exception' run.log) events=$(ls *events* 2>/dev/null | head -1) header_organized=$(cat *events* 2>/dev/null | grep -c header_organized) block_confirmed=$(cat *events* 2>/dev/null | grep -c block_confirmed) channel_opened=$(cat *events* 2>/dev/null | grep -c channel_opened)"
+  say "seeding: $(grep -i -c 'seed' run.log) lines; $(grep -i -E 'seed|resolve|dns' run.log | tr -d '\r' | head -4 | cut -c1-140 | tr '\n' ';')"
   grep -v -E '_file\(|_table\(' run.log | tail -30 | tr -d '\r' | cut -c1-160 | tee -a $OUT
   grep -v -E '_file\(|_table\(' run.log | tail -300 > ../out/node-run.tail; rm -rf store
 fi

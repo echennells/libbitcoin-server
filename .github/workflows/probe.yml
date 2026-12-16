@@ -1,4 +1,4 @@
-name: probe release v4.0.4587 (round 2)
+name: probe release v4.0.4587 (round 3: windows ctrl-c, mac intel node)
 on:
   push:
     branches: [ 'probe/rel4587' ]
@@ -11,12 +11,8 @@ jobs:
       matrix:
         include:
           - { os: macos-15-intel,   plat: macos,   arch: x64 }
-          - { os: macos-15,         plat: macos,   arch: arm64 }
-          - { os: macos-26,         plat: macos,   arch: arm64 }
           - { os: windows-2025,     plat: windows, arch: x64 }
           - { os: windows-11-arm,   plat: windows, arch: arm64 }
-          - { os: ubuntu-24.04,     plat: linux,   arch: x64 }
-          - { os: ubuntu-24.04-arm, plat: linux,   arch: arm64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
