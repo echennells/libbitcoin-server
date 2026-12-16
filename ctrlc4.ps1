@@ -28,31 +28,33 @@ function Attach($pid_) {
   [K]::SetConsoleCtrlHandler([IntPtr]::Zero, $true) | Out-Null
   return [K]::CreateFileW("CONIN$", [uint32]3221225472, [uint32]3, [IntPtr]::Zero, [uint32]3, [uint32]0, [IntPtr]::Zero)
 }
-# ---- control: ping -t in its own console must die on an injected keyboard Ctrl+C
+# ---- control: ping -t in its own console; GenerateConsoleCtrlEvent CTRL_C then CTRL_BREAK
 $c = Start-Process -FilePath "ping.exe" -ArgumentList @('-t','127.0.0.1') -WindowStyle Hidden -PassThru
 Start-Sleep -Seconds 3
 $hc = Attach $c.Id
-"control ping: attached=$($hc -ne $null) inject ctrl-c $(Inject $hc 0x43 0x2e ([char]3) 8)"
-$cx = $c.WaitForExit(15000); "control ping: exited=$cx rc=$(if ($cx) {$c.ExitCode} else {'-'})"
-if (-not $cx) { $c.Kill() }
+$okc = [K]::GenerateConsoleCtrlEvent(0, 0); $cx = $c.WaitForExit(10000)
+"control ping: attached=$($hc -ne $null) GenerateConsoleCtrlEvent(CTRL_C) sent=$okc exited=$cx"
+if (-not $cx) { $okb = [K]::GenerateConsoleCtrlEvent(1, 0); $cx2 = $c.WaitForExit(10000); "control ping: GenerateConsoleCtrlEvent(CTRL_BREAK) sent=$okb exited=$cx2"; if (-not $cx2) { $c.Kill() } }
 [K]::FreeConsole() | Out-Null
-# ---- bs in its own console
+# ---- control 2: ping started from cmd.exe (plain CreateProcess, same console as cmd)
+$c2 = Start-Process -FilePath "cmd.exe" -ArgumentList @('/c','ping -t 127.0.0.1') -WindowStyle Hidden -PassThru
+Start-Sleep -Seconds 3
+$hc2 = Attach $c2.Id
+$okc2 = [K]::GenerateConsoleCtrlEvent(0, 0); $cx3 = $c2.WaitForExit(10000)
+"control cmd/ping: attached=$($hc2 -ne $null) GenerateConsoleCtrlEvent(CTRL_C) sent=$okc2 cmd_exited=$cx3"
+if (-not $cx3) { $c2.Kill() }
+[K]::FreeConsole() | Out-Null
+# ---- bs in its own console: CTRL_C via event, then CTRL_BREAK, then measure full shutdown time (up to 600 s)
 $p = Start-Process -FilePath $Exe -ArgumentList @('--config', "`"$Cfg`"", '--net', 'mainnet', '--accept') -WindowStyle Hidden -PassThru -WorkingDirectory (Split-Path -Parent $Cfg)
 "bs started pid=$($p.Id)"
 Start-Sleep -Seconds $RunSeconds
 if ($p.HasExited) { "bs exited early rc=$($p.ExitCode)"; exit 0 }
 $h = Attach $p.Id
-$mode = 0; [K]::GetConsoleMode($h, [ref]$mode) | Out-Null
-"bs console: attached=$($h -ne $null) mode=0x{0:x}" -f $mode
-$t0 = Get-Date; "bs: keyboard ctrl-c $(Inject $h 0x43 0x2e ([char]3) 8)"
-$e1 = $p.WaitForExit(120000); "bs: after keyboard ctrl-c exited=$e1 in $([int]((Get-Date)-$t0).TotalSeconds)s"
+$t0 = Get-Date; $ok1 = [K]::GenerateConsoleCtrlEvent(0, 0); $e1 = $p.WaitForExit(60000)
+"bs: GenerateConsoleCtrlEvent(CTRL_C) sent=$ok1 exited=$e1 in $([int]((Get-Date)-$t0).TotalSeconds)s"
 if (-not $e1) {
-  $t1 = Get-Date; "bs: keyboard ctrl-break $(Inject $h 0x03 0x46 ([char]0) 8)"
-  $e2 = $p.WaitForExit(120000); "bs: after keyboard ctrl-break exited=$e2 in $([int]((Get-Date)-$t1).TotalSeconds)s rc=$(if ($e2) {$p.ExitCode} else {'-'})"
-  if (-not $e2) {
-    $t2 = Get-Date; $ok3 = [K]::GenerateConsoleCtrlEvent(1, 0)
-    $e3 = $p.WaitForExit(120000); "bs: after GenerateConsoleCtrlEvent(CTRL_BREAK) sent=$ok3 exited=$e3 in $([int]((Get-Date)-$t2).TotalSeconds)s rc=$(if ($e3) {$p.ExitCode} else {'-'})"
-    if (-not $e3) { "still alive; hard kill"; $p.Kill() }
-  }
+  $t1 = Get-Date; $ok2 = [K]::GenerateConsoleCtrlEvent(1, 0); $e2 = $p.WaitForExit(600000)
+  "bs: GenerateConsoleCtrlEvent(CTRL_BREAK) sent=$ok2 exited=$e2 in $([int]((Get-Date)-$t1).TotalSeconds)s rc=$(if ($e2) {$p.ExitCode} else {'-'})"
+  if (-not $e2) { "still alive after 600s; hard kill"; $p.Kill() }
 }
 [K]::FreeConsole() | Out-Null

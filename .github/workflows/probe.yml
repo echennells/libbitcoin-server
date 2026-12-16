@@ -1,4 +1,4 @@
-name: "probe release v4.0.4587 (round 11, control ping + keyboard ctrl-c then ctrl-break)"
+name: "probe release v4.0.4587 (round 12, control via events + bs shutdown timing)"
 on:
   push:
     branches: [ 'probe/rel4587' ]
