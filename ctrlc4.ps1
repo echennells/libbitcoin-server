@@ -3,7 +3,10 @@
 param([string]$Exe, [string]$Cfg, [int]$RunSeconds = 60, [int]$WaitSeconds = 300)
 $sig = @"
 using System; using System.Runtime.InteropServices;
+public delegate bool CtrlHandler(uint t);
 public static class K {
+  public static CtrlHandler Keep = new CtrlHandler(t => true);
+  [DllImport("kernel32.dll", SetLastError=true)] public static extern bool SetConsoleCtrlHandler(CtrlHandler h, bool add);
   [DllImport("kernel32.dll", SetLastError=true)] public static extern bool FreeConsole();
   [DllImport("kernel32.dll", SetLastError=true)] public static extern bool AttachConsole(uint pid);
   [DllImport("kernel32.dll", SetLastError=true)] public static extern bool SetConsoleCtrlHandler(IntPtr h, bool add);
@@ -25,36 +28,24 @@ function Inject($h, [int]$vk, [int]$scan, [char]$ch, [uint32]$state) {
 function Attach($pid_) {
   [K]::FreeConsole() | Out-Null
   if (-not [K]::AttachConsole([uint32]$pid_)) { return $null }
-  [K]::SetConsoleCtrlHandler([IntPtr]::Zero, $true) | Out-Null
+  [K]::SetConsoleCtrlHandler([K]::Keep, $true) | Out-Null
   return [K]::CreateFileW("CONIN$", [uint32]3221225472, [uint32]3, [IntPtr]::Zero, [uint32]3, [uint32]0, [IntPtr]::Zero)
 }
-# ---- control: ping -t in its own console; GenerateConsoleCtrlEvent CTRL_C then CTRL_BREAK
+# ---- control: ping; CTRL_BREAK via event must end it (and must not end this helper)
 $c = Start-Process -FilePath "ping.exe" -ArgumentList @('-t','127.0.0.1') -WindowStyle Hidden -PassThru
 Start-Sleep -Seconds 3
 $hc = Attach $c.Id
-$okc = [K]::GenerateConsoleCtrlEvent(0, 0); $cx = $c.WaitForExit(10000)
-"control ping: attached=$($hc -ne $null) GenerateConsoleCtrlEvent(CTRL_C) sent=$okc exited=$cx"
-if (-not $cx) { $okb = [K]::GenerateConsoleCtrlEvent(1, 0); $cx2 = $c.WaitForExit(10000); "control ping: GenerateConsoleCtrlEvent(CTRL_BREAK) sent=$okb exited=$cx2"; if (-not $cx2) { $c.Kill() } }
+$okb = [K]::GenerateConsoleCtrlEvent(1, 0); $cx = $c.WaitForExit(10000)
+"control ping: attached=$($hc -ne $null) CTRL_BREAK sent=$okb exited=$cx helper_alive=True"
+if (-not $cx) { $c.Kill() }
 [K]::FreeConsole() | Out-Null
-# ---- control 2: ping started from cmd.exe (plain CreateProcess, same console as cmd)
-$c2 = Start-Process -FilePath "cmd.exe" -ArgumentList @('/c','ping -t 127.0.0.1') -WindowStyle Hidden -PassThru
-Start-Sleep -Seconds 3
-$hc2 = Attach $c2.Id
-$okc2 = [K]::GenerateConsoleCtrlEvent(0, 0); $cx3 = $c2.WaitForExit(10000)
-"control cmd/ping: attached=$($hc2 -ne $null) GenerateConsoleCtrlEvent(CTRL_C) sent=$okc2 cmd_exited=$cx3"
-if (-not $cx3) { $c2.Kill() }
-[K]::FreeConsole() | Out-Null
-# ---- bs in its own console: CTRL_C via event, then CTRL_BREAK, then measure full shutdown time (up to 600 s)
+# ---- bs: CTRL_BREAK, then measure full shutdown (up to 600 s)
 $p = Start-Process -FilePath $Exe -ArgumentList @('--config', "`"$Cfg`"", '--net', 'mainnet', '--accept') -WindowStyle Hidden -PassThru -WorkingDirectory (Split-Path -Parent $Cfg)
 "bs started pid=$($p.Id)"
 Start-Sleep -Seconds $RunSeconds
 if ($p.HasExited) { "bs exited early rc=$($p.ExitCode)"; exit 0 }
 $h = Attach $p.Id
-$t0 = Get-Date; $ok1 = [K]::GenerateConsoleCtrlEvent(0, 0); $e1 = $p.WaitForExit(60000)
-"bs: GenerateConsoleCtrlEvent(CTRL_C) sent=$ok1 exited=$e1 in $([int]((Get-Date)-$t0).TotalSeconds)s"
-if (-not $e1) {
-  $t1 = Get-Date; $ok2 = [K]::GenerateConsoleCtrlEvent(1, 0); $e2 = $p.WaitForExit(600000)
-  "bs: GenerateConsoleCtrlEvent(CTRL_BREAK) sent=$ok2 exited=$e2 in $([int]((Get-Date)-$t1).TotalSeconds)s rc=$(if ($e2) {$p.ExitCode} else {'-'})"
-  if (-not $e2) { "still alive after 600s; hard kill"; $p.Kill() }
-}
+$t1 = Get-Date; $ok2 = [K]::GenerateConsoleCtrlEvent(1, 0); $e2 = $p.WaitForExit(600000)
+"bs: CTRL_BREAK sent=$ok2 exited=$e2 in $([int]((Get-Date)-$t1).TotalSeconds)s rc=$(if ($e2) {$p.ExitCode} else {'-'})"
+if (-not $e2) { "still alive after 600s; hard kill"; $p.Kill() }
 [K]::FreeConsole() | Out-Null

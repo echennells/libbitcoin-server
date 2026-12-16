@@ -1,4 +1,4 @@
-name: "probe release v4.0.4587 (round 12, control via events + bs shutdown timing)"
+name: "probe release v4.0.4587 (round 13, ctrl-break shutdown timing, protected helper)"
 on:
   push:
     branches: [ 'probe/rel4587' ]
