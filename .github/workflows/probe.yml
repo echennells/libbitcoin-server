@@ -1,4 +1,4 @@
-name: probe release v4.0.4587 (round 3: windows ctrl-c, mac intel node)
+name: "probe release v4.0.4587 (round 3, windows ctrl-c and mac intel node)"
 on:
   push:
     branches: [ 'probe/rel4587' ]
