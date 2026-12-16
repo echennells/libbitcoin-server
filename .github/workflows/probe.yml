@@ -1,4 +1,4 @@
-name: "probe release v4.0.4587 (round 10, keyboard-injected ctrl-c (uint32 fix))"
+name: "probe release v4.0.4587 (round 11, control ping + keyboard ctrl-c then ctrl-break)"
 on:
   push:
     branches: [ 'probe/rel4587' ]
