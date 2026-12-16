@@ -1,4 +1,4 @@
-name: "probe release v4.0.4587 (round 4, windows ctrl-c in own console)"
+name: "probe release v4.0.4587 (round 5, windows ctrl-c in own console, abs path)"
 on:
   push:
     branches: [ 'probe/rel4587' ]

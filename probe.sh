@@ -110,7 +110,7 @@ if [ -n "$REC" ] && [ -x "$B" ]; then
     # Second experiment: bs in its own fresh console, log to a second store dir.
     mkdir -p ../node2 && cd ../node2 && N2=$(cygpath -w $PWD | sed 's#\\#/#g')
     printf '[folders]\nstore = %s/store\nconsole = %s\nevents = %s\npeers = %s\n[node]\nmaximum_height = 2000\n[inbound]\nconnections = 0\n[outbound]\nconnections = 8\n' "$N2" "$N2" "$N2" "$N2" > bs.cfg
-    say "stop(own console): $(powershell -NoProfile -ExecutionPolicy Bypass -File ../ctrlc2.ps1 "$(cygpath -w ../rel/$REC$EXT)" "$(cygpath -w $PWD/bs.cfg)" 75 2>&1 | tr -d '\r' | tr '\n' ' ')"
+    say "stop(own console): $(powershell -NoProfile -ExecutionPolicy Bypass -File ../ctrlc2.ps1 "$(cygpath -w "$ROOT/rel/$REC$EXT")" "$(cygpath -w "$PWD/bs.cfg")" 75 2>&1 | tr -d '\r' | tr '\n' ' ')"
     L=$(ls *.log 2>/dev/null | grep -v events | head -1); say "own-console log ($L): shutdown_marker=$(cat $L 2>/dev/null | grep -c '== shutdown ==') stopped_ok=$(cat $L 2>/dev/null | grep -c -i 'stopped successfully') lines=$(cat $L 2>/dev/null | wc -l)"
     cat $L 2>/dev/null | grep -v -E '_file\(|_table\(' | tail -12 | tr -d '\r' | cut -c1-160 | tee -a $OUT; ls; cd ../node
   else
