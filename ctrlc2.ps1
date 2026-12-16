@@ -21,12 +21,7 @@ if (-not [K]::AttachConsole([uint32]$p.Id)) { "AttachConsole failed " + [Runtime
 [K]::SetConsoleCtrlHandler([IntPtr]::Zero, $true) | Out-Null
 $t0 = Get-Date
 $ok = [K]::GenerateConsoleCtrlEvent(0, 0)     # CTRL_C_EVENT to all in this console
-$exited = $p.WaitForExit(90000)
+$exited = $p.WaitForExit(600000)
 "ctrl-c sent=$ok exited=$exited after $([int]((Get-Date)-$t0).TotalSeconds)s rc=$(if ($exited) {$p.ExitCode} else {'-'})"
-if (-not $exited) {
-  $ok2 = [K]::GenerateConsoleCtrlEvent(1, 0)  # CTRL_BREAK_EVENT
-  $exited2 = $p.WaitForExit(90000)
-  "ctrl-break sent=$ok2 exited=$exited2 after $([int]((Get-Date)-$t0).TotalSeconds)s rc=$(if ($exited2) {$p.ExitCode} else {'-'})"
-  if (-not $exited2) { $p.Kill(); "hard killed" }
-}
+if (-not $exited) { "still alive after 600s; hard kill"; $p.Kill() }
 [K]::FreeConsole() | Out-Null

@@ -1,4 +1,4 @@
-name: "probe release v4.0.4587 (round 7, windows ctrl-c own console, fixed exe name)"
+name: "probe release v4.0.4587 (round 8, windows ctrl-c shutdown duration)"
 on:
   push:
     branches: [ 'probe/rel4587' ]
