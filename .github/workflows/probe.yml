@@ -1,4 +1,4 @@
-name: "probe release v4.0.4587 (round 3, windows ctrl-c and mac intel node)"
+name: "probe release v4.0.4587 (round 4, windows ctrl-c in own console)"
 on:
   push:
     branches: [ 'probe/rel4587' ]
@@ -10,7 +10,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15-intel,   plat: macos,   arch: x64 }
           - { os: windows-2025,     plat: windows, arch: x64 }
           - { os: windows-11-arm,   plat: windows, arch: arm64 }
     runs-on: ${{ matrix.os }}
