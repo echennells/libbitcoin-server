@@ -1,4 +1,4 @@
-name: "probe release v4.0.4587 (round 6, windows ctrl-c via Start-Process new console)"
+name: "probe release v4.0.4587 (round 7, windows ctrl-c own console, fixed exe name)"
 on:
   push:
     branches: [ 'probe/rel4587' ]
@@ -11,7 +11,6 @@ jobs:
       matrix:
         include:
           - { os: windows-2025,     plat: windows, arch: x64 }
-          - { os: windows-11-arm,   plat: windows, arch: arm64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
