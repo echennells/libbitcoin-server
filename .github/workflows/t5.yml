@@ -1,0 +1,23 @@
+name: "testnet5 sync from a hosted runner (release bs, CI sync_networks.py)"
+on:
+  push:
+    branches: [ 'probe/rel4587' ]
+permissions:
+  contents: read
+jobs:
+  t5:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Fetch release bs and the tag's test tools
+        run: |
+          set -e
+          curl -sSL -o bs https://github.com/libbitcoin/libbitcoin-server/releases/download/v4.0.4587/bs-linux-x64
+          echo "cd69c1fda52cd5a5b3e4d5a7f8b4d2e4d1f0c6a9d4b3f5a1e8c7d6b5a4f3e2d1  bs" > /dev/null
+          chmod +x bs && ./bs --version | head -3
+          git clone -q --depth 1 --branch v4.0.4587 https://github.com/libbitcoin/libbitcoin-server srv
+          python3 -m pip install -q pytest requests websocket-client
+          echo "== seed reachability:"; getent hosts testnet5.libbitcoin.net || echo "no DNS"; timeout 10 bash -c 'cat < /dev/null > /dev/tcp/testnet5.libbitcoin.net/18353' && echo "tcp 18353 open" || echo "tcp 18353 CLOSED/unreachable"
+      - name: sync_networks.py testnet5:1000 (as the gnu pytest CI job runs it)
+        run: |
+          cd srv && timeout 2400 python3 tools/sync_networks.py $GITHUB_WORKSPACE/bs testnet5:1000 --timeout 1800 2>&1 | grep -v -E '^\s+2026.*(_file\(|_table\()' | tail -60
