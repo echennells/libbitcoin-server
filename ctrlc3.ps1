@@ -24,7 +24,7 @@ if ($p.HasExited) { "bs exited early rc=$($p.ExitCode)"; exit 0 }
 [K]::FreeConsole() | Out-Null
 if (-not [K]::AttachConsole([uint32]$p.Id)) { "AttachConsole failed " + [Runtime.InteropServices.Marshal]::GetLastWin32Error(); exit 1 }
 [K]::SetConsoleCtrlHandler([IntPtr]::Zero, $true) | Out-Null
-$h = [K]::CreateFileW("CONIN$", 0xC0000000, 3, [IntPtr]::Zero, 3, 0, [IntPtr]::Zero)
+$h = [K]::CreateFileW("CONIN$", [uint32]3221225472, [uint32]3, [IntPtr]::Zero, [uint32]3, [uint32]0, [IntPtr]::Zero)
 $mode = 0; $gm = [K]::GetConsoleMode($h, [ref]$mode)
 "conin handle ok=$($h -ne [IntPtr]-1) mode=0x{0:x} processed_input=$(($mode -band 1) -ne 0) line_input=$(($mode -band 2) -ne 0)" -f $mode
 $down = New-Object K+INPUT_RECORD; $down.EventType = 1; $down.bKeyDown = 1; $down.wRepeatCount = 1; $down.wVirtualKeyCode = 0x43; $down.wVirtualScanCode = 0x2e; $down.UnicodeChar = [char]3; $down.dwControlKeyState = 0x8
