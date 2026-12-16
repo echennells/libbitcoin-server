@@ -1,0 +1,390 @@
+name: Windows dynamic-link check (trimmed Expanded CI)
+on:
+  push:
+    branches:
+    - ci/**
+permissions:
+  contents: read
+jobs:
+  information:
+    runs-on: ubuntu-latest
+    env:
+      CONCURRENCY_GROUP: ${{ github.workflow }}-${{ github.repository_owner == 'libbitcoin' && (github.event.pull_request.number || github.run_id) || github.ref }}
+    steps:
+    - name: state
+      run: 'echo "group    : $CONCURRENCY_GROUP"
+
+        echo "owner    : ${{ github.repository_owner }}"
+
+        echo "pr       : ${{ github.event.pull_request }}"
+
+        echo "pr #     : ${{ github.event.pull_request.number }}"
+
+        echo "run_id   : ${{ github.run_id }}"
+
+        echo "ref      : ${{ github.ref }}"
+
+        echo "base_ref : ${{ github.base_ref }}"
+
+        echo "head_ref : $GITHUB_HEAD_REF"
+
+        '
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      branch: ${{ steps.resolve.outputs.branch }}
+      sha-database: ${{ steps.resolve.outputs.database }}
+      sha-network: ${{ steps.resolve.outputs.network }}
+      sha-node: ${{ steps.resolve.outputs.node }}
+      sha-server: ${{ steps.resolve.outputs.server }}
+      sha-system: ${{ steps.resolve.outputs.system }}
+    steps:
+    - name: Resolve refs / compute branch
+      id: resolve
+      shell: bash
+      env:
+        OWNER: ${{ github.repository_owner }}
+        REF_database: ${{ inputs.ref-database }}
+        REF_network: ${{ inputs.ref-network }}
+        REF_node: ${{ inputs.ref-node }}
+        REF_server: ${{ inputs.ref-server }}
+        REF_system: ${{ inputs.ref-system }}
+      run: "if [ \"$GITHUB_EVENT_NAME\" == \"pull_request\" ]; then\n  BRANCH=\"$GITHUB_HEAD_REF\"\nelse\n  BRANCH=\"$GITHUB_REF_NAME\"\nfi\necho \"branch=${BRANCH}\" >> \"$GITHUB_OUTPUT\"\necho \"branch: ${BRANCH}\" | tee -a \"$GITHUB_STEP_SUMMARY\"\n\nresolve_one() {\n  local REPO=\"$1\"\n  local REF=\"$2\"\n  local FALLBACK=\"$3\"   # what to use when REF is empty\n\n  if [[ -z \"${REF}\" ]]; then\n    echo \"${REPO}=${FALLBACK}\" >> \"$GITHUB_OUTPUT\"\n    echo \"libbitcoin-${REPO} (fallback) ${FALLBACK}\" | tee -a \"$GITHUB_STEP_SUMMARY\"\n    return\n  fi\n\n  local REFS SHA\n  REFS=$(git ls-remote \"https://github.com/${OWNER}/libbitcoin-${REPO}\" \\\n    \"refs/heads/${REF}\" \"refs/tags/${REF}\" \"refs/tags/${REF}^{}\" 2>/dev/null || true)\n\n  SHA=$(echo \"${REFS}\" | awk '/\\^\\{\\}$/ { print $1 }')\n  SHA=${SHA:-$(echo \"${REFS}\" | awk 'NR == 1 { print $1 }')}\n\n  if [[ -z \"${SHA}\" ]]; then\n    if [[ \"${REF}\" =~ ^[0-9a-f]{7,40}$ ]]; then\n      SHA=\"${REF}\"\n    else\n\
+        \      echo \"::error::libbitcoin-${REPO} has no branch, tag, or commit '${REF}'.\"\n      exit 1\n    fi\n  fi\n\n  echo \"sha-${REPO}=${SHA}\" >> \"$GITHUB_OUTPUT\"\n\n  echo \"libbitcoin-${REPO} ${REF} \u2192 ${SHA}\" | tee -a \"$GITHUB_STEP_SUMMARY\"\n}\n\nresolve_one database  ${REF_database}   master\nresolve_one network   ${REF_network}    master\nresolve_one node      ${REF_node}       master\nresolve_one server    ${REF_server}     ${GITHUB_SHA}\nresolve_one system    ${REF_system}     master\n"
+  presets:
+    needs:
+    - resolve
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - image: windows-latest
+          preset: win-msvc-release-static
+          cc: ''
+          cxx: ''
+          flags: ''
+          coverage: ''
+          options: ''
+        - image: windows-latest
+          preset: win-clangcl-release-static
+          cc: ''
+          cxx: ''
+          flags: ''
+          coverage: ''
+          options: ''
+        - image: windows-latest
+          preset: win-msvc-release-shared
+          cc: ''
+          cxx: ''
+          flags: ''
+          coverage: ''
+          options: ''
+        - image: windows-latest
+          preset: win-clangcl-release-shared
+          cc: ''
+          cxx: ''
+          flags: ''
+          coverage: ''
+          options: ''
+    runs-on: ${{ matrix.image }}
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+      CFLAGS: ${{ matrix.flags }}
+      CXXFLAGS: ${{ matrix.flags }}
+    steps:
+    - name: Checkout repository [libbitcoin-system]
+      id: checkout-libbitcoin-system
+      continue-on-error: true
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: 1
+        path: libbitcoin-system
+        ref: ${{ needs.resolve.outputs.sha-system }}
+        repository: libbitcoin/libbitcoin-system
+    - name: Checkout repository [libbitcoin-system] cleanup on failure
+      continue-on-error: true
+      if: steps.checkout-libbitcoin-system.outcome == 'failure'
+      shell: bash
+      run: 'rm -rf "${{ github.workspace }}/libbitcoin-system"
+
+        '
+    - name: Checkout repository [libbitcoin-database]
+      id: checkout-libbitcoin-database
+      continue-on-error: true
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: 1
+        path: libbitcoin-database
+        ref: ${{ needs.resolve.outputs.sha-database }}
+        repository: libbitcoin/libbitcoin-database
+    - name: Checkout repository [libbitcoin-database] cleanup on failure
+      continue-on-error: true
+      if: steps.checkout-libbitcoin-database.outcome == 'failure'
+      shell: bash
+      run: 'rm -rf "${{ github.workspace }}/libbitcoin-database"
+
+        '
+    - name: Checkout repository [libbitcoin-network]
+      id: checkout-libbitcoin-network
+      continue-on-error: true
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: 1
+        path: libbitcoin-network
+        ref: ${{ needs.resolve.outputs.sha-network }}
+        repository: libbitcoin/libbitcoin-network
+    - name: Checkout repository [libbitcoin-network] cleanup on failure
+      continue-on-error: true
+      if: steps.checkout-libbitcoin-network.outcome == 'failure'
+      shell: bash
+      run: 'rm -rf "${{ github.workspace }}/libbitcoin-network"
+
+        '
+    - name: Checkout repository [libbitcoin-node]
+      id: checkout-libbitcoin-node
+      continue-on-error: true
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: 1
+        path: libbitcoin-node
+        ref: ${{ needs.resolve.outputs.sha-node }}
+        repository: libbitcoin/libbitcoin-node
+    - name: Checkout repository [libbitcoin-node] cleanup on failure
+      continue-on-error: true
+      if: steps.checkout-libbitcoin-node.outcome == 'failure'
+      shell: bash
+      run: 'rm -rf "${{ github.workspace }}/libbitcoin-node"
+
+        '
+    - name: Checkout repository [libbitcoin-server]
+      id: checkout-libbitcoin-server
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: 1
+        path: libbitcoin-server
+        ref: ${{ needs.resolve.outputs.sha-server }}
+        repository: ${{ github.repository }}
+    - name: Prepare toolchain [linux]
+      if: ${{ startsWith(matrix.image, 'ubuntu') }}
+      shell: bash
+      run: "sudo apt-get update\nsudo apt-get install git build-essential autoconf automake libtool pkg-config ${{ matrix.package || '' }}\nif [[ \"${{ matrix.coverage }}\" == \"lcov\" ]]; then\n    sudo apt-get install lcov\nfi\n"
+    - name: Prepare toolchain [macos]
+      if: ${{ startsWith(matrix.image, 'macos') }}
+      shell: bash
+      run: "brew install autoconf automake libtool ${{ matrix.package || '' }}\nif [[ -n \"${{ matrix.llvm }}\" ]]; then\n    echo \"PATH=/opt/homebrew/opt/${{ matrix.llvm }}/bin:${PATH}\" >> $GITHUB_ENV\nfi\n"
+    - name: Prepare toolchain [windows]
+      if: ${{ startsWith(matrix.image, 'windows') }}
+      shell: pwsh
+      run: "$arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }\n$installer = [IO.Path]::Combine(${env:ProgramFiles(x86)}, 'Microsoft Visual Studio', 'Installer')\n$env:PATH = \"$installer;$env:PATH\"\n$vs = vswhere -latest -products * -property installationPath\nif (-not $vs) { throw \"Visual Studio not found.\" }\n$vcvars = [IO.Path]::Combine($vs, 'VC', 'Auxiliary', 'Build', 'vcvarsall.bat')\n$before = @{}\nGet-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }\ncmd /c \"call `\"$vcvars`\" $arch 1>&2 && set\" | ForEach-Object {\n    $name, $value = $_ -split '=', 2\n    if ($value -and $before[$name] -ne $value) { Add-Content -Path $env:GITHUB_ENV -Value \"$name=$value\" }\n}\nif (-not (Select-String -Path $env:GITHUB_ENV -Pattern '^VCToolsInstallDir=' -Quiet)) { throw \"vcvarsall $arch failed.\" }\n"
+    - name: Prefer Visual Studio LLVM [windows]
+      if: ${{ startsWith(matrix.image, 'windows') }}
+      shell: pwsh
+      run: '$arch = if ($env:RUNNER_ARCH -eq ''ARM64'') { ''ARM64'' } else { ''x64'' }
+
+        $llvm = Join-Path $env:VCINSTALLDIR Tools Llvm $arch bin
+
+        if (-not (Test-Path (Join-Path $llvm ''clang-cl.exe''))) { throw "clang-cl not found in $llvm." }
+
+        Add-Content -Path $env:GITHUB_PATH -Value $llvm
+
+        & (Join-Path $llvm ''clang-cl.exe'') --version
+
+        '
+    - name: Environmental Computation
+      shell: bash
+      run: "if [[ \"${{ matrix.preset }}\" == *shared* && \"${{ matrix.image }}\" != windows* ]]; then\n    echo \"LDFLAGS=-Wl,-rpath,${{ github.workspace }}/prefix/lib\" >> $GITHUB_ENV\nfi\n"
+    - name: Register warning matcher
+      shell: bash
+      run: 'cat > "$RUNNER_TEMP/warning-matcher.json" << ''EOF''
+
+        {"problemMatcher":[{"owner":"gcc-warning","severity":"warning","pattern":[{"regexp":"^([^\\s:(][^:(]*):(\\d+):(\\d+):\\s+warning:\\s+(.*?(?:\\s+\\[(-W[^\\]]+)\\])?)$","file":1,"line":2,"column":3,"message":4,"code":5}]},{"owner":"msvc-warning","severity":"warning","pattern":[{"regexp":"^\\s*(?:\\d+>)?([^\\s(][^(]*)\\((\\d+)(?:,(\\d+))?\\)\\s*:\\s+warning\\s+(C\\d+)\\s*:\\s*(.*?)(?:\\s+\\[[^\\]]+\\])?$","file":1,"line":2,"column":3,"code":4,"message":5}]},{"owner":"clang-cl-warning","severity":"warning","pattern":[{"regexp":"^\\s*(?:\\d+>)?([^\\s(][^(]*)\\((\\d+)(?:,(\\d+))?\\)\\s*:\\s+warning:\\s+(.*?(?:\\s+\\[(-W[^\\]]+)\\])?)$","file":1,"line":2,"column":3,"message":4,"code":5}]}]}
+
+        EOF
+
+        echo "::add-matcher::$RUNNER_TEMP/warning-matcher.json"
+
+        '
+    - name: Execute installation
+      shell: bash
+      working-directory: libbitcoin-server
+      run: './builds/cmake/install-presets.sh --build-use-local-src --build-src-dir="${{ github.workspace }}" --build-preset="${{ matrix.preset }}" ${{ matrix.options }}
+
+        '
+    - name: Coverage calculation
+      if: ${{ matrix.coverage == 'lcov' }}
+      shell: bash
+      working-directory: libbitcoin-server
+      run: 'lcov --ignore-errors version,gcov,mismatch,mismatch --directory . --capture --output-file coverage.info
+
+        lcov --ignore-errors unused --extract coverage.info "${{ github.workspace }}/libbitcoin-server/include/*" "${{ github.workspace }}/libbitcoin-server/src/*" --output-file coverage.info
+
+        '
+    - name: Coveralls.io upload
+      if: ${{ matrix.coverage == 'lcov' }}
+      shell: bash
+      working-directory: libbitcoin-server
+      env:
+        COVERALLS_REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: 'curl -sLO https://github.com/coverallsapp/coverage-reporter/releases/download/v0.6.22/coveralls-linux-x86_64.tar.gz
+
+        echo "cd042b63bcb2c03fd0fd3372c040507331f5013a997828071e2ab7f9584fc7d6  coveralls-linux-x86_64.tar.gz" | sha256sum -c
+
+        tar -xzf coveralls-linux-x86_64.tar.gz
+
+        ./coveralls report --format lcov coverage.info
+
+        '
+    - name: Test artifact collection
+      if: failure()
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: "if [[ -e \"libbitcoin-system/obj/Testing/Temporary/LastTest.log\" ]]; then\n  cp \"libbitcoin-system/obj/Testing/Temporary/LastTest.log\" libbitcoin-system-LastTest.errors\nfi\nif [[ -e \"libbitcoin-system/obj/test-suite.log\" ]]; then\n  cp \"libbitcoin-system/obj/test-suite.log\" libbitcoin-system-test-suite.errors\nfi\nif [[ -e \"libbitcoin-system/obj/test.log\" ]]; then\n  cp \"libbitcoin-system/obj/test.log\" libbitcoin-system-test.errors\nfi\nif [[ -e \"libbitcoin-database/obj/Testing/Temporary/LastTest.log\" ]]; then\n  cp \"libbitcoin-database/obj/Testing/Temporary/LastTest.log\" libbitcoin-database-LastTest.errors\nfi\nif [[ -e \"libbitcoin-database/obj/test-suite.log\" ]]; then\n  cp \"libbitcoin-database/obj/test-suite.log\" libbitcoin-database-test-suite.errors\nfi\nif [[ -e \"libbitcoin-database/obj/test.log\" ]]; then\n  cp \"libbitcoin-database/obj/test.log\" libbitcoin-database-test.errors\nfi\nif [[ -e \"libbitcoin-network/obj/Testing/Temporary/LastTest.log\"\
+        \ ]]; then\n  cp \"libbitcoin-network/obj/Testing/Temporary/LastTest.log\" libbitcoin-network-LastTest.errors\nfi\nif [[ -e \"libbitcoin-network/obj/test-suite.log\" ]]; then\n  cp \"libbitcoin-network/obj/test-suite.log\" libbitcoin-network-test-suite.errors\nfi\nif [[ -e \"libbitcoin-network/obj/test.log\" ]]; then\n  cp \"libbitcoin-network/obj/test.log\" libbitcoin-network-test.errors\nfi\nif [[ -e \"libbitcoin-node/obj/Testing/Temporary/LastTest.log\" ]]; then\n  cp \"libbitcoin-node/obj/Testing/Temporary/LastTest.log\" libbitcoin-node-LastTest.errors\nfi\nif [[ -e \"libbitcoin-node/obj/test-suite.log\" ]]; then\n  cp \"libbitcoin-node/obj/test-suite.log\" libbitcoin-node-test-suite.errors\nfi\nif [[ -e \"libbitcoin-node/obj/test.log\" ]]; then\n  cp \"libbitcoin-node/obj/test.log\" libbitcoin-node-test.errors\nfi\nif [[ -e \"libbitcoin-server/obj/Testing/Temporary/LastTest.log\" ]]; then\n  cp \"libbitcoin-server/obj/Testing/Temporary/LastTest.log\" libbitcoin-server-LastTest.errors\n\
+        fi\nif [[ -e \"libbitcoin-server/obj/test-suite.log\" ]]; then\n  cp \"libbitcoin-server/obj/test-suite.log\" libbitcoin-server-test-suite.errors\nfi\nif [[ -e \"libbitcoin-server/obj/test.log\" ]]; then\n  cp \"libbitcoin-server/obj/test.log\" libbitcoin-server-test.errors\nfi\n"
+    - name: Test artifact upload
+      if: failure()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: testlogs
+        path: ${{ github.workspace }}/*.errors
+        retention-days: ${{ vars.ARTIFACT_RETENTION || '1' }}
+        if-no-files-found: warn
+  msvc:
+    needs:
+    - resolve
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - image: windows-latest
+          configuration: DynamicRelease
+          platform: x64
+          version: vs2026
+          tests: '*'
+          options: ''
+        - image: windows-latest
+          configuration: DynamicDebug
+          platform: x64
+          version: vs2026
+          tests: '*'
+          options: ''
+        - image: windows-latest
+          configuration: DynamicRelease
+          platform: x64
+          version: vs2026
+          tests: '*'
+          options: --build-compiler clang
+        - image: windows-latest
+          configuration: StaticRelease
+          platform: x64
+          version: vs2026
+          tests: '*'
+          options: ''
+    runs-on: ${{ matrix.image }}
+    steps:
+    - name: Set msbuild path
+      uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57
+      with:
+        msbuild-architecture: ${{ matrix.platform == 'ARM64' && 'arm64' || 'x64' }}
+    - name: Checkout repository [libbitcoin-system]
+      id: checkout-libbitcoin-system
+      continue-on-error: true
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: 1
+        path: libbitcoin-system
+        ref: ${{ needs.resolve.outputs.sha-system }}
+        repository: libbitcoin/libbitcoin-system
+    - name: Checkout repository [libbitcoin-system] cleanup on failure
+      continue-on-error: true
+      if: steps.checkout-libbitcoin-system.outcome == 'failure'
+      shell: powershell
+      run: 'Remove-Item -Path ${{ github.workspace }}\libbitcoin-system -Recurse -Force -ErrorAction SilentlyContinue
+
+        '
+    - name: Checkout repository [libbitcoin-database]
+      id: checkout-libbitcoin-database
+      continue-on-error: true
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: 1
+        path: libbitcoin-database
+        ref: ${{ needs.resolve.outputs.sha-database }}
+        repository: libbitcoin/libbitcoin-database
+    - name: Checkout repository [libbitcoin-database] cleanup on failure
+      continue-on-error: true
+      if: steps.checkout-libbitcoin-database.outcome == 'failure'
+      shell: powershell
+      run: 'Remove-Item -Path ${{ github.workspace }}\libbitcoin-database -Recurse -Force -ErrorAction SilentlyContinue
+
+        '
+    - name: Checkout repository [libbitcoin-network]
+      id: checkout-libbitcoin-network
+      continue-on-error: true
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: 1
+        path: libbitcoin-network
+        ref: ${{ needs.resolve.outputs.sha-network }}
+        repository: libbitcoin/libbitcoin-network
+    - name: Checkout repository [libbitcoin-network] cleanup on failure
+      continue-on-error: true
+      if: steps.checkout-libbitcoin-network.outcome == 'failure'
+      shell: powershell
+      run: 'Remove-Item -Path ${{ github.workspace }}\libbitcoin-network -Recurse -Force -ErrorAction SilentlyContinue
+
+        '
+    - name: Checkout repository [libbitcoin-node]
+      id: checkout-libbitcoin-node
+      continue-on-error: true
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: 1
+        path: libbitcoin-node
+        ref: ${{ needs.resolve.outputs.sha-node }}
+        repository: libbitcoin/libbitcoin-node
+    - name: Checkout repository [libbitcoin-node] cleanup on failure
+      continue-on-error: true
+      if: steps.checkout-libbitcoin-node.outcome == 'failure'
+      shell: powershell
+      run: 'Remove-Item -Path ${{ github.workspace }}\libbitcoin-node -Recurse -Force -ErrorAction SilentlyContinue
+
+        '
+    - name: Checkout repository [libbitcoin-server]
+      id: checkout-libbitcoin-server
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: 1
+        path: libbitcoin-server
+        ref: ${{ needs.resolve.outputs.sha-server }}
+        repository: ${{ github.repository }}
+    - name: Register warning matcher
+      shell: bash
+      run: 'cat > "$RUNNER_TEMP/warning-matcher.json" << ''EOF''
+
+        {"problemMatcher":[{"owner":"gcc-warning","severity":"warning","pattern":[{"regexp":"^([^\\s:(][^:(]*):(\\d+):(\\d+):\\s+warning:\\s+(.*?(?:\\s+\\[(-W[^\\]]+)\\])?)$","file":1,"line":2,"column":3,"message":4,"code":5}]},{"owner":"msvc-warning","severity":"warning","pattern":[{"regexp":"^\\s*(?:\\d+>)?([^\\s(][^(]*)\\((\\d+)(?:,(\\d+))?\\)\\s*:\\s+warning\\s+(C\\d+)\\s*:\\s*(.*?)(?:\\s+\\[[^\\]]+\\])?$","file":1,"line":2,"column":3,"code":4,"message":5}]},{"owner":"clang-cl-warning","severity":"warning","pattern":[{"regexp":"^\\s*(?:\\d+>)?([^\\s(][^(]*)\\((\\d+)(?:,(\\d+))?\\)\\s*:\\s+warning:\\s+(.*?(?:\\s+\\[(-W[^\\]]+)\\])?)$","file":1,"line":2,"column":3,"message":4,"code":5}]}]}
+
+        EOF
+
+        echo "::add-matcher::$RUNNER_TEMP/warning-matcher.json"
+
+        '
+    - name: Force clean nuget package repository
+      shell: cmd
+      working-directory: libbitcoin-server
+      run: 'nuget locals all -clear
+
+        '
+    - name: Execute build
+      shell: cmd
+      working-directory: libbitcoin-server
+      run: '.\builds\msvc\build-msvc.cmd --build-src-dir "${{ github.workspace }}" --build-config ${{ matrix.configuration }} --build-platform ${{ matrix.platform }} --build-version ${{ matrix.version }} --build-use-local-src ${{ matrix.options }}
+
+        '
+    - name: Execute tests
+      shell: powershell
+      working-directory: libbitcoin-server
+      run: "Write-Host \"Locating test executables...\" -ForegroundColor Yellow;\n$BC_TEST_EXES = @(Get-ChildItem -Path \"bin\", \"..\\bin\" -recurse -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq \"libbitcoin-server-test.exe\" });\nIf ($BC_TEST_EXES.Count -ne 1) {\n  Write-Host \"Failure, invalid count of test executables.\" -ForegroundColor Red;\n  exit 1;\n}\nWrite-Host \"Found single test executable: \" $BC_TEST_EXES.FullName -ForegroundColor Green;\n$BC_TEST_SINGLETON = $BC_TEST_EXES.FullName;\nWrite-Host \"Executing $BC_TEST_SINGLETON\" -ForegroundColor Yellow;\ntry {\n  Invoke-Expression \"$BC_TEST_SINGLETON --log_level=warning --run_test=${{ matrix.tests }}\"\n}\ncatch {\n  $ERR = $_;\n  Write-Host \"Test execution failure: \" $ERR -ForegroundColor Red;\n  exit $ERR;\n}\nWrite-Host \"Test execution complete.\" -ForegroundColor Green;\n"
