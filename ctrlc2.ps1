@@ -10,10 +10,9 @@ public static class K {
 }
 "@
 Add-Type -TypeDefinition $sig
-$psi = New-Object System.Diagnostics.ProcessStartInfo
-$psi.FileName = $Exe; $psi.Arguments = "--config `"$Cfg`" --net mainnet --accept"
-$psi.UseShellExecute = $true; $psi.WindowStyle = 'Hidden'   # ShellExecute => new console for a console app
-$p = [System.Diagnostics.Process]::Start($psi)
+"exe=$Exe exists=$(Test-Path -LiteralPath $Exe) cfg=$Cfg exists=$(Test-Path -LiteralPath $Cfg) cwd=$PWD"
+# Start-Process without -NoNewWindow gives a console app its own new console (conhost), like double-clicking it.
+$p = Start-Process -FilePath $Exe -ArgumentList @('--config', "`"$Cfg`"", '--net', 'mainnet', '--accept') -WindowStyle Hidden -PassThru -WorkingDirectory (Split-Path -Parent $Cfg)
 "started pid=$($p.Id)"
 Start-Sleep -Seconds $RunSeconds
 if ($p.HasExited) { "bs exited early rc=$($p.ExitCode)"; exit 0 }
